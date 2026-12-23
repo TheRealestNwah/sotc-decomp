@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "manager/pendulum.h"
 
 typedef int s128 __attribute__((mode(TI)));
@@ -122,28 +123,6 @@ static inline void addXYZ(void *d, void *a, void *b)
                          : "memory");
 }
 
-static inline void subXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void subXYZW(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyzw vf7, vf5, vf6\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
 static inline void scaleXYZ(void *d, void *a, float s)
 {
     __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
@@ -155,80 +134,9 @@ static inline void scaleXYZ(void *d, void *a, float s)
                          : "memory");
 }
 
-static inline void scaleSelf(void *v, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "qmtc2.ni %1, vf6\n"
-                         "vmulx.xyz vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(v), "r"(s)
-                         : "memory");
-}
-
-static inline void cross(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void normalize(void *d, void *a)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a)
-                         : "memory");
-}
-
-static inline void normalizeSelf(void *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%0)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(v)
-                         : "memory");
-}
-
 static inline void clearVec(void *v)
 {
     __asm__ __volatile__("sq $0, 0x0(%0)\n" : : "r"(v) : "memory");
-}
-
-static inline void lerpXYZ(void *d, void *a, void *b, float t)
-{
-    __asm__ __volatile__("mfc1 $8, %3\n"
-                         "qmtc2.ni $8, vf7\n"
-                         "lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsubx.w vf8, vf0, vf7x\n"
-                         "vmulax.xyz ACC, vf5, vf7x\n"
-                         "vmaddw.xyz vf5, vf6, vf8w\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b), "f"(t)
-                         : "$8", "memory");
 }
 
 static inline void rotate(void *d, void *q, void *v)
@@ -525,25 +433,6 @@ static inline int findContact(void *contact, void *local, void *point, float *pl
     return 0;
 }
 
-static inline void quatMul(void *out, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf11, 0(%1)\n"
-                         "lqc2 vf12, 0(%2)\n"
-                         "vmul.xyzw vf13, vf11, vf12\n"
-                         "vaddy.x vf13, vf13, vf13y\n"
-                         "vaddz.x vf13, vf13, vf13z\n"
-                         "vsubx.w vf13, vf13, vf13x\n"
-                         "vmulw.xyz vf14, vf12, vf11w\n"
-                         "vmulw.xyz vf15, vf11, vf12w\n"
-                         "vopmula.xyz ACC, vf12, vf11\n"
-                         "vopmsub.xyz vf16, vf11, vf12\n"
-                         "vadd.xyz vf13, vf14, vf15\n"
-                         "vadd.xyz vf13, vf13, vf16\n"
-                         "sqc2 vf13, 0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b));
-}
-
 #define SURFACE FIELD(c, char *, 0xE38) + FIELD(c, short, 0x370) * 4
 
 /* The edge the character hangs from: its other side, end points and planes. */
@@ -630,13 +519,6 @@ static inline void pullToContact(SwingWork *w, char *c)
     }
 }
 
-static inline float sqrtF(float x)
-{
-    float r;
-    __asm__ __volatile__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /* Puts the character's swing state in its start position, with the speed limited to 1. */
 static void func_00069B70(void *object, char *c, void *params)
 {
@@ -653,34 +535,12 @@ static void func_00069B70(void *object, char *c, void *params)
     if (o == 0)
         o = FIELD(c, float *, 0x408);
     lim = o[2] < ((float *)params)[1] ? ((float *)params)[1] : o[2];
-    __asm__ __volatile__(".set noreorder\n"
-        "lqc2 vf4, 0x0(%1)\n"
-        "vmul.xyzw vf5, vf4, vf4\n"
-        "vmr32.xyzw vf6, vf4\n"
-        "vmul.xyzw vf7, vf6, vf4\n"
-        "vaddy.z vf6, vf0, vf7y\n"
-        "vsubw.z vf6, vf6, vf7w\n"
-        "vsubx.y vf6, vf0, vf5x\n"
-        "vsubz.y vf6, vf6, vf5z\n"
-        "vaddz.x vf6, vf7, vf7z\n"
-        "vsub.w vf6, vf0, vf0\n"
-        "vadd.w vf5, vf0, vf0\n"
-        "vmulw.xyz vf6, vf6, vf5w\n"
-        "vaddw.y vf6, vf6, vf0w\n"
-        "sqc2 vf6, 0x0(%0)\n"
-        ".set reorder\n"
-        : : "r"(c + 0xBA0), "r"(FIELD(c, Vec4 *, 0x13C)) : "memory");
-    __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf7, vf7\n"
-                         "vaddy.x vf7, vf7, vf7y\n"
-                         "vaddz.x vf7, vf7, vf7z\n"
-                         "qmfc2.ni $2, vf7\n"
-                         "mtc1 $2, %0\n"
-                         : "=f"(len2) : "r"(vel) : "$2");
+    vu0_axisY(c + 0xBA0, FIELD(c, Vec4 *, 0x13C));
+    len2 = vu0_lengthSq3(vel);
     if (1.0f < len2) {
-        float k = 1.0f / sqrtF(len2);
+        float k = 1.0f / vu0_sqrt(len2);
 
-        scaleSelf(vel, k);
+        vu0_mulBy3(vel, k);
     }
     b50->q = vel->q;
     b40->q = FIELD(c, Vec4 *, 0x138)->q;
@@ -688,7 +548,7 @@ static void func_00069B70(void *object, char *c, void *params)
     b80->q = vel->q;
     b60->q = b40->q;
     b80[1].q = vel->q;
-    lerpXYZ(b60 + 1, &pos, b40, 0.5f);
+    vu0_lerp3(b60 + 1, &pos, b40, 0.5f);
     F(0xC20) = lim;
     B(0xC28) = 1;
     I(0xC24) = 0;
@@ -755,16 +615,16 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
             if (single)
                 w.e.n.q = *(s128 *)plane;
             else
-                addXYZ(&w.e.n, plane, GetCollisionDBPlane(&w.e.other));
+                vu0_add3(&w.e.n, plane, GetCollisionDBPlane(&w.e.other));
             GetCollisionEdgePointerVertexPoint(w.e.v, gp);
-            subXYZ(&w.e.edge, w.e.v[1], w.e.v[0]);
-            cross(&edgePlane, &w.e.edge, &w.e.n);
-            normalize(&edgePlane, &edgePlane);
+            vu0_sub3(&w.e.edge, w.e.v[1], w.e.v[0]);
+            vu0_cross(&edgePlane, &w.e.edge, &w.e.n);
+            vu0_normalize3(&edgePlane, &edgePlane);
             CompletePlaneD(&edgePlane, w.e.v[0]);
             if (!single && !charrootdyn_checkHangableEdgeWall(&w.e.other)) {
                 hang = 1;
                 surface.q = *(s128 *)plane;
-                normalize(&wallPlane, &w.e.n);
+                vu0_normalize3(&wallPlane, &w.e.n);
                 CompletePlaneD(&wallPlane, w.e.v[0]);
             }
             behind = 0;
@@ -791,10 +651,10 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
             } else {
                 GetCollisionEdgePointerVertexPoint3(w.e.v3, gp);
             }
-            subXYZ(&w.e.side, w.e.v3[0], w.e.v3[1]);
-            subXYZ(&w.e.toPos, pos, &base);
-            cross(&w.e.out, &w.e.side, &w.e.toPos);
-            cross(&w.e.plane, &w.e.out, &w.e.side);
+            vu0_sub3(&w.e.side, w.e.v3[0], w.e.v3[1]);
+            vu0_sub3(&w.e.toPos, pos, &base);
+            vu0_cross(&w.e.out, &w.e.side, &w.e.toPos);
+            vu0_cross(&w.e.plane, &w.e.out, &w.e.side);
             CompletePlaneD(&w.e.plane, &base);
             B(0xC2B) = GetPointDistanceFromPlane(&w.e.plane, w.e.v3[2]) < 0.0f;
         } else if (CheckLegalCollisionGP(gp)) {
@@ -804,29 +664,29 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
             ref.db[1] = db[1];
         }
         {
-            scaleXYZ(&w.s.wind, FIELD(c, char *, 0x19C) + 0x70, prm[5] * dt);
+            vu0_scale3(&w.s.wind, FIELD(c, char *, 0x19C) + 0x70, prm[5] * dt);
             w.s.dir.q = *(s128 *)vel;
             w.s.dir.f[0] = 0.0f;
-            normalize(&w.s.dir, &w.s.dir);
+            vu0_normalize3(&w.s.dir, &w.s.dir);
             GetDifferencialQuaternionWithNoRegularize(&w.s.q, &ZUnitVectorInv, &w.s.dir,
                                                       &YUnitVector);
             rotate(&w.s.ofs, &w.s.q, vel);
             w.s.ofs.f[3] = 1.0f;
             clearVec(&w.s.push);
-            scaleXYZ(&w.s.motion, tipVel, dt);
+            vu0_scale3(&w.s.motion, tipVel, dt);
             w.s.motion.f[1] += dt * -14.699999f * dt;
-            scaleSelf(&w.s.motion, 0.95f);
-            addXYZ(&w.s.motion, &w.s.motion, &w.s.wind);
+            vu0_mulBy3(&w.s.motion, 0.95f);
+            vu0_add3(&w.s.motion, &w.s.motion, &w.s.wind);
             if (charrootdyn_checkUnderWater(&w.s.water, tip, SURFACE, finder, F(0x3E4)) == 0) {
                 if (!(0.0f < F(0xC00))) {
                     w.s.step.q = w.s.motion.q;
                 } else {
                     pullToContact(&w.s, c);
-                    subXYZ(&w.s.from, &w.s.n, old);
-                    lerpXYZ(&w.s.step, &w.s.from, &w.s.motion, F(0xC00));
+                    vu0_sub3(&w.s.from, &w.s.n, old);
+                    vu0_lerp3(&w.s.step, &w.s.from, &w.s.motion, F(0xC00));
                 }
             } else {
-                scaleXYZ(&w.s.step, &w.s.motion, prm[6]);
+                vu0_scale3(&w.s.step, &w.s.motion, prm[6]);
             }
             w.s.step.f[3] = 0.0f;
             {
@@ -835,30 +695,30 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                 Vec4 offset;
                 SlideWork sl;
 
-                addXYZ(tip, old, &w.s.step);
+                vu0_add3(tip, old, &w.s.step);
                 charrootdyn_getRegularColFinderPosition(col, c, rot, tip);
                 charrootdyn_getCollisionDB(finder, SURFACE, obj, col, c + 0x4D0, def, radius);
-                scaleXYZ(&w.s.n, GetGeometryPointerSurfacePlane(gp), 0.01f);
-                addXYZ(&w.s.from, &base, &w.s.n);
+                vu0_scale3(&w.s.n, GetGeometryPointerSurfacePlane(gp), 0.01f);
+                vu0_add3(&w.s.from, &base, &w.s.n);
                 if (ClipCollisionFinder(&sl.u.hit, &w.s.from, tip, finder)) {
                     float *plane;
 
-                    subXYZ(&w.s.d, tip, &w.s.from);
+                    vu0_sub3(&w.s.d, tip, &w.s.from);
                     dist = length(&w.s.d);
-                    scaleSelf(&w.s.d, 0.3f / dist);
-                    addXYZ(&w.s.to, &base, &w.s.d);
+                    vu0_mulBy3(&w.s.d, 0.3f / dist);
+                    vu0_add3(&w.s.to, &base, &w.s.d);
                     plane = GetGeometryPointerSurfacePlane(&sl.u.hit);
                     GetPlaneFittingPoint(&w.s.from, plane, &w.s.to);
-                    scaleXYZ(&w.s.n, plane, 0.01f);
-                    addXYZ(&w.s.from, &w.s.from, &w.s.n);
+                    vu0_scale3(&w.s.n, plane, 0.01f);
+                    vu0_add3(&w.s.from, &w.s.from, &w.s.n);
                     if (ClipCollisionFinder(&sl.u.hit, &w.s.from, &w.s.to, finder)) {
-                        subXYZ(&w.s.d, &sl.u.hit.pos, &base);
-                        normalize(&w.s.d, &w.s.d);
-                        scaleSelf(&w.s.d, dist);
-                        addXYZ(&slideTo, &base, &w.s.d);
-                        subXYZ(&w.s.push, &slideTo, tip);
-                        scaleSelf(&w.s.push, 0.5f);
-                        addXYZ(tip, tip, &w.s.push);
+                        vu0_sub3(&w.s.d, &sl.u.hit.pos, &base);
+                        vu0_normalize3(&w.s.d, &w.s.d);
+                        vu0_mulBy3(&w.s.d, dist);
+                        vu0_add3(&slideTo, &base, &w.s.d);
+                        vu0_sub3(&w.s.push, &slideTo, tip);
+                        vu0_mulBy3(&w.s.push, 0.5f);
+                        vu0_add3(tip, tip, &w.s.push);
                     }
                 }
                 {
@@ -890,8 +750,8 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                     F(0xC00) = 0.0f;
                     reach = ABS(D_00136BC0.f[0]) <= F(0xC20) ? F(0xC20) : ABS(D_00136BC0.f[0]);
                     rotate(&offset, rot, &D_00136BC0);
-                    addXYZ(&slideFrom, old, &offset);
-                    addXYZ(&slideTo, tip, &offset);
+                    vu0_add3(&slideFrom, old, &offset);
+                    vu0_add3(&slideTo, tip, &offset);
                     if (SlideCollisionFinder4DCB(
                             slid, &slideFrom, &slideTo, finder, reach, 0.01f, 0,
                             charrootdyn_slideExceptionJudgeCB,
@@ -902,7 +762,7 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                         float depth;
                         float speed;
 
-                        subXYZ(slid, slid, &offset);
+                        vu0_sub3(slid, slid, &offset);
                         if (!CheckLegalCollisionGP(gp)) {
                             tip->q = slid->q;
                             goto unparent;
@@ -948,25 +808,24 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                         Vec4 dir;
                         Work2 t;
 
-                        subXYZW(&w.s.to, tip, &base);
-                        normalize(&w.s.to, &w.s.to);
+                        vu0_sub4(&w.s.to, tip, &base);
+                        vu0_normalize3(&w.s.to, &w.s.to);
                         {
                             Vec4 *p = end;
                             Vec4 *v = endVel;
 
                             sl.u.t.old.q = end->q;
-                            scaleXYZ(&sl.u.t.step, v, dt);
+                            vu0_scale3(&sl.u.t.step, v, dt);
                             sl.u.t.step.f[1] += dt * -14.699999f * dt;
                             if (charrootdyn_checkUnderWater(&sl.u.t.water, end, SURFACE, finder,
                                                             F(0x3E4)))
-                                scaleXYZ(&sl.u.t.step, &sl.u.t.step, prm[6]);
-                            addXYZ(&sl.u.t.step, &sl.u.t.step, &w.s.wind);
-                            addXYZ(p, p, &sl.u.t.step);
-                            subXYZ(&apart, p, tip);
-                            normalize(&apart, &apart);
-                            scaleXYZ(&dir, &w.s.to,
-                                     -(dot(&w.s.to, &apart) - 1.0f) * 0.5f * len * prm[4]);
-                            addXYZ(p, p, &dir);
+                                vu0_scale3(&sl.u.t.step, &sl.u.t.step, prm[6]);
+                            vu0_add3(&sl.u.t.step, &sl.u.t.step, &w.s.wind);
+                            vu0_add3(p, p, &sl.u.t.step);
+                            vu0_sub3(&apart, p, tip);
+                            vu0_normalize3(&apart, &apart);
+                            vu0_scale3(&dir, &w.s.to, -(vu0_dot3(&w.s.to, &apart) - 1.0f) * 0.5f * len * prm[4]);
+                            vu0_add3(p, p, &dir);
                             addScaled(p, tip, &dir, len * inverseDistance(&dir, end, tip));
                             {
                                 float damp = 0.95f;
@@ -976,37 +835,37 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                                     damp = 0.9f;
                                     GetPlaneFittingPoint(end, &t.v.b, end);
                                 }
-                                subXYZ(v, p, &sl.u.t.old);
-                                scaleSelf(v, damp * dt2);
+                                vu0_sub3(v, p, &sl.u.t.old);
+                                vu0_mulBy3(v, damp * dt2);
                             }
-                            scaleXYZ(&w.s.swing, v, 0.03f);
+                            vu0_scale3(&w.s.swing, v, 0.03f);
                         }
                         F(0xC20) = GetCharSuspension1D(c + 0xC24, max - rest, F(0xC20), max,
                                                        max - 0.1f, 0.0f, 1.0f, 0.1f, 0.8f, dt, dt2);
-                        subXYZ(tipVel, tip, old);
-                        subXYZ(tipVel, tipVel, &w.s.push);
-                        scaleSelf(tipVel, dt2);
-                        addXYZ(tipVel, tipVel, &w.s.swing);
+                        vu0_sub3(tipVel, tip, old);
+                        vu0_sub3(tipVel, tipVel, &w.s.push);
+                        vu0_mulBy3(tipVel, dt2);
+                        vu0_add3(tipVel, tipVel, &w.s.swing);
                         {
                             Vec4 *middle = end + 1;
                             Vec4 *middleVel = endVel + 1;
 
                             t.v.b.q = middle->q;
-                            lerpXYZ(middle, tip, &base, 0.5f);
+                            vu0_lerp3(middle, tip, &base, 0.5f);
                             t.v.c.q = middleVel->q;
-                            subXYZ(middleVel, middle, &t.v.b);
-                            scaleSelf(middleVel, dt2);
-                            scaleXYZ(&t.v.a, &t.v.c, dt);
+                            vu0_sub3(middleVel, middle, &t.v.b);
+                            vu0_mulBy3(middleVel, dt2);
+                            vu0_scale3(&t.v.a, &t.v.c, dt);
                             if (charrootdyn_checkUnderWater(&t.v.water, middle, SURFACE, finder,
                                                             F(0x3E4)))
-                                scaleSelf(&t.v.a, prm[6]);
-                            addXYZ(&dir, middle, &t.v.a);
+                                vu0_mulBy3(&t.v.a, prm[6]);
+                            vu0_add3(&dir, middle, &t.v.a);
                         }
                         {
                             int isVirtual = GetGeometryPointerVirtualSurfacePlane(&t.v.a, gp);
                             Vec4 *up;
 
-                            scaleXYZ(&t.v.b, &w.s.to, -1.0f);
+                            vu0_scale3(&t.v.b, &w.s.to, -1.0f);
                             if (isVirtual) {
                                 t.v.a.q = *(s128 *)GetCollisionDBPlane(&ref);
                                 if (!(0.0f <= t.v.a.f[1]))
@@ -1017,8 +876,8 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
                                 B(0xC2B) = 1;
                             }
                             up = (Vec4 *)(c + 0xBA0);
-                            lerpXYZ(up, &t.v.a, up, 0.2f);
-                            normalize(up, up);
+                            vu0_lerp3(up, &t.v.a, up, 0.2f);
+                            vu0_normalize3(up, up);
                             GetQuaternionByAxisDirZY(&dir, &t.v.b, up);
                         }
                         pos->q = tip->q;
@@ -1027,17 +886,17 @@ void pendulum(void *obj, float *vel, float rate, float dt, float dt2)
 
                             /* The Original forms &dir again after this, as after a loop. */
                             for (n = 0; n < 1; n++) {
-                                quatMul(&dir, &dir, &w.s.q);
+                                vu0_quatMul(&dir, &dir, &w.s.q);
                             }
                         }
                         rotate(&t.v.c, &dir, &D_00136BC0);
-                        addXYZ(pos, pos, &t.v.c);
+                        vu0_add3(pos, pos, &t.v.c);
                         SetLayoutClassRootQuaternion(c, &dir);
                         charrootdyn_getInterpVector(off, &w.s.ofs, off, rate);
                         charrootdyn_getInterpVector(c + 0x6E0, &ZeroVector, c + 0x6E0, rate);
                         quatPosMatrix(&t.m.m, rot, &base);
-                        invert(&t.m.m, &t.m.m);
-                        transform(c + 0xC10, &t.m.m, pos);
+                        vu0_invert(&t.m.m, &t.m.m);
+                        vu0_apply(c + 0xC10, &t.m.m, pos);
                         charrootdyn_getParentedEdgeInfo(c, 0);
                     }
                 }

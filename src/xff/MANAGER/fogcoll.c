@@ -9,6 +9,7 @@
  * addresses are named as locals before the ternary: that stops loop.c from
  * hoisting their lui halves, so they are built straight into a0/v0. */
 
+#include "vu0.h"
 #include "manager/fogcoll.h"
 
 extern FogColMan B_00148A40;
@@ -24,15 +25,6 @@ extern void isysAddGroupWithLinkParam(void *, void *, int, int);
 extern void _isysDeleteGroup(void *, void *, int);
 extern void isysGroupForExit(void *, int);
 extern void gluGetLookAtPosition(Vec4 *, float);
-
-static inline void scale4(void *out, void *in, float s)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "qmtc2.ni %2, vf6\n"
-                         "vmulx.xyzw vf5, vf5, vf6x\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         : : "r"(out), "r"(in), "r"(s) : "memory");
-}
 
 /* getOutSide hands &v to its asm through a $3 "+r" operand (this gives bc1tl), the byte and float stores go in offset order with 0x54 last, and empty asms order the 0x44 store, ret = 1 and the 0x48 store. */
 static inline float getOutSide(char *p)
@@ -86,7 +78,7 @@ int NewCreateFogColClass(char *obj, int flags, int arg)
         *(s128 *)fog = pos.q;
         *(s128 *)(fog + 0x10) = IdentityQuaternion;
         *(s128 *)(fog + 0x20) = ext.q;
-        scale4(fog + 0x30, fog + 0x20, 1.3f);
+        vu0_scale4(fog + 0x30, fog + 0x20, 1.3f);
         *(unsigned char *)(fog + 0x4E) = 255;
         *(unsigned char *)(fog + 0x4F) = 0;
         *(unsigned char *)(fog + 0x50) = 0;
@@ -200,7 +192,7 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
         break;
     case 32:
         *(int *)(w + 0x40) |= 0x80;
-        scale4(w + 0x30, b + 0x30, 0.5f);
+        vu0_scale4(w + 0x30, b + 0x30, 0.5f);
         break;
     case 17: { int f, nf; unsigned char *o; register s128 *q __asm__("$5"); float k;
         f = *(int *)(w + 0x40);
@@ -218,7 +210,7 @@ static int func_00071738(unsigned char *w, char *a, char *b, int pass)
             *(s128 *)w = x; }
             { register s128 y __asm__("$3") = q[1];
             *(s128 *)(w + 0x10) = y; }
-        scale4(o, b, k); }
+        vu0_scale4(o, b, k); }
         break;
     default:
         goto end;
@@ -302,13 +294,7 @@ static int func_00071AF0(unsigned char *w, char *a, void *b, int pass, void *obj
         v[0] = f;
         v[1] = f;
         v[2] = f;
-        __asm__ __volatile__("lqc2 vf7, 0x0(%1)\n"
-                             "vmul.xyz vf7, vf7, vf7\n"
-                             "vaddy.x vf7, vf7, vf7y\n"
-                             "vaddz.x vf7, vf7, vf7z\n"
-                             "qmfc2.ni $2, vf7\n"
-                             "mtc1 $2, %0\n"
-                             : "=f"(f) : "r"(v) : "$2", "memory");
+        f = vu0_lengthSq3(v);
         *(float *)(w + 0x48) = f;
         nf = flags & ~mask;
         *(int *)(w + 0x40) = nf;
@@ -340,7 +326,6 @@ void InitFogColMan(void)
 
 extern char B_00148AD8[];
 extern char B_00148ADC[];
-
 
 static inline unsigned char *GetObjWork(unsigned char *obj, int type)
 {

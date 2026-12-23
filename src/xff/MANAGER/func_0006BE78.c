@@ -1,3 +1,4 @@
+#include "vu0.h"
 #include "common.h"
 
 typedef union {
@@ -69,46 +70,6 @@ static inline void matApply(void *out, void *m, void *v)
                          : "memory");
 }
 
-static inline void subXYZ(void *d, void *a, void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vsub.xyz vf5, vf5, vf6\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void crossXYZ(Vec4 *out, const void *a, const void *b)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "lqc2 vf6, 0x0(%2)\n"
-                         "vopmula.xyz ACC, vf5, vf6\n"
-                         "vopmsub.xyz vf7, vf6, vf5\n"
-                         "vsub.w vf7, vf7, vf7\n"
-                         "sqc2 vf7, 0x0(%0)\n"
-                         :
-                         : "r"(out), "r"(a), "r"(b)
-                         : "memory");
-}
-
-static inline void normalizeTo(Vec4 *d, Vec4 *v)
-{
-    __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
-                         "vmul.xyz vf7, vf5, vf5\n"
-                         "vmulax.w ACC, vf0, vf7x\n"
-                         "vmadday.w ACC, vf0, vf7y\n"
-                         "vmaddz.w vf7, vf0, vf7z\n"
-                         "vrsqrt Q, vf0w, vf7w\n"
-                         "vwaitq\n"
-                         "vmulq.xyz vf5, vf5, Q\n"
-                         "sqc2 vf5, 0x0(%0)\n"
-                         :
-                         : "r"(d), "r"(v)
-                         : "memory");
-}
-
 /* Looks for the ground under one point next to the character. */
 #define PROBE(hitp, out, x, z, finder)                     \
     {                                                      \
@@ -163,27 +124,27 @@ static int func_0006BE78(Vec4 *out, char *c, void *finder, float width, float de
     }
     if (hit[0]) {
         if (hit[1]) {
-            subXYZ(&dx, &pt[0], &pt[1]);
+            vu0_sub3(&dx, &pt[0], &pt[1]);
         } else {
-            subXYZ(&dx, &pt[0], &m[3]);
+            vu0_sub3(&dx, &pt[0], &m[3]);
         }
     } else {
-        subXYZ(&dx, &m[3], &pt[1]);
+        vu0_sub3(&dx, &m[3], &pt[1]);
     }
     if (hit[2]) {
         if (hit[3]) {
-            subXYZ(&dz, &pt[2], &pt[3]);
+            vu0_sub3(&dz, &pt[2], &pt[3]);
         } else {
-            subXYZ(&dz, &pt[2], &m[3]);
+            vu0_sub3(&dz, &pt[2], &m[3]);
         }
     } else {
-        subXYZ(&dz, &m[3], &pt[3]);
+        vu0_sub3(&dz, &m[3], &pt[3]);
     }
     {
         Vec4 spare;
 
-        crossXYZ(out, &dz, &dx);
+        vu0_cross(out, &dz, &dx);
     }
-    normalizeTo(out, out);
+    vu0_normalize3(out, out);
     return 1;
 }
