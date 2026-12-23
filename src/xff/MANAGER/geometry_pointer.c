@@ -28,6 +28,13 @@ extern void SetQuaternionByAxisRotateVWithNoRegularize(void *, short, float *);
 extern float GetPlaneSlopeDegree(float *);
 extern void CompletePlaneD(Vec4 *, Vec4 *);
 extern void GetGeometryPointerWithCollisionDBDataGlobalPoint(GeometryPointer *, GeometryPointer *, float *);
+extern void GetCollisionDBAttribute(s128 *, void *);
+extern void GetPlaneZTopYPlaneCoordQuaternion(void *, float *);
+extern void GetPlaneTopDir(float *, float *);
+extern void GetQuaternionByAxisDirZY(void *, float *, float *);
+extern float ZeroPoint[];
+extern void *GetLayoutObjCollisionDBWithTargetAttributeJudgeFunc(void *, void *, void *, void *);
+extern void MakeGeometryPointerCollisionInfo(void *, float *, void *, float, float);
 extern void iosJumpRecoverPoint(const char *, ...);
 
 static inline void quatToMatrix(Vec4 *m, Vec4 *q)
@@ -113,7 +120,7 @@ static inline void quatMul(Vec4 *out, Vec4 *a, Vec4 *b)
                          : : "r"(out), "r"(a), "r"(b) : "memory");
 }
 
-static inline void *GetGeometryPointerCollisionDB(GeometryPointer *g)
+static inline void *collisionDB(GeometryPointer *g)
 {
     switch (g->type) {
     case 2:
@@ -332,7 +339,7 @@ int GetGeometryPointerVirtualSurfacePlane(Vec4 *plane, GeometryPointer *g)
     case 3:
     case 4:
     case 5: {
-        void *db = GetGeometryPointerCollisionDB(g);
+        void *db = collisionDB(g);
         Vec4 *p = &YUnitVector;
 
         if (db != 0)
@@ -534,4 +541,194 @@ void ConvertGeometryPointerZNormalMode(GeometryPointerWords *dst, GeometryPointe
         iosJumpRecoverPoint(D_001408A0, src->type);
         break;
     }
+}
+
+void GetGeometryPointerSurfaceAttribute(s128 *out, char *g)
+{
+    void *db;
+    switch (*(unsigned int *)(g + 0x30)) {
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        db = g;
+        break;
+    case 0:
+    case 1:
+    case 6:
+    case 7:
+    case 8:
+        db = 0;
+        break;
+    default:
+        db = 0;
+        break;
+    }
+    if (db != 0) {
+        GetCollisionDBAttribute(out, db);
+        return;
+    }
+    *out = 0;
+}
+
+void GetGeometryPointerSurfaceZTopYPlaneCoordQuaternion(void *out, char *g)
+{
+    char *p;
+    float *v;
+    switch (*(int *)(g + 0x30)) {
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        p = g;
+        break;
+    case 0:
+    case 1:
+    case 6:
+    case 7:
+    case 8:
+    default:
+        p = 0;
+        break;
+    }
+    v = YUnitVector.f;
+    if (p != 0)
+        v = GetCollisionDBPlane(p);
+    GetPlaneZTopYPlaneCoordQuaternion(out, v);
+}
+
+static inline float *getSurfacePlane(char *g)
+{
+    char *p;
+    float *v;
+
+    switch (*(int *)(g + 0x30)) {
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        p = g;
+        break;
+    case 0:
+    case 1:
+    case 6:
+    case 7:
+    case 8:
+    default:
+        p = 0;
+        break;
+    }
+    v = YUnitVector.f;
+    if (p != 0)
+        v = GetCollisionDBPlane(p);
+    return v;
+}
+
+void GetGeometryPointerSurfaceYTopZMinusPlaneCoordQuaternion(void *out, char *g)
+{
+    float top[4] __attribute__((aligned(16)));
+    float minus[4] __attribute__((aligned(16)));
+    float *plane = getSurfacePlane(g);
+    float scale;
+
+    GetPlaneTopDir(top, plane);
+    scale = -1.0f;
+    __asm__ __volatile__(".set noreorder\n"
+                         "lqc2 vf5, 0(%1)\n"
+                         "qmtc2.ni %2, vf6\n"
+                         "vmulx.xyz vf5, vf5, vf6x\n"
+                         "sqc2 vf5, 0(%0)\n"
+                         ".set reorder\n"
+                         : : "r"(minus), "r"(plane), "r"(scale) : "memory");
+    GetQuaternionByAxisDirZY(out, minus, top);
+}
+
+void SetGeometryPointerNodePosState(Vec4 *p, int a, int b, Vec4 *u, Vec4 *v)
+{
+    p[0].i[0] = a;
+    p[3].i[0] = 1;
+    p[0].i[1] = b;
+    p[1].q = u->q;
+    p[2].q = v->q;
+}
+
+void SetGeometryPointerNodePosStateGlobalRot(Vec4 *p, int a, int b, Vec4 *u, Vec4 *v)
+{
+    p[0].i[0] = a;
+    p[3].i[0] = 8;
+    p[0].i[1] = b;
+    p[1].q = u->q;
+    p[2].q = v->q;
+}
+
+void SetGeometryPointerChainPos(char *g, int cloth, int chain, float position)
+{
+    *(int *)(g + 0x30) = 9;
+    *(int *)(g + 0x0) = cloth;
+    *(int *)(g + 0x4) = chain;
+    *(float *)(g + 0x8) = position;
+}
+
+/* The collision surface that a geometry pointer is on, or 0. */
+void *GetGeometryPointerCollisionDB(char *g)
+{
+    switch (*(unsigned int *)(g + 0x30)) {
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        return g;
+    case 0:
+    case 1:
+    case 6:
+    case 7:
+    case 8:
+        break;
+    }
+    return 0;
+}
+
+void *GetGeometryPointerWithCollisionAttributeJudgeFunc(void *g, void *a, void *b, void *c)
+{
+    char buf[0x10] __attribute__((aligned(16)));
+    void *db = GetLayoutObjCollisionDBWithTargetAttributeJudgeFunc(buf, a, b, c);
+    if (db != 0)
+        MakeGeometryPointerCollisionInfo(g, ZeroPoint, buf, 0.0f, 0.0f);
+    return db;
+}
+
+int CheckLegalCollisionGP(GeometryPointer *g)
+{
+    int type = g->type;
+
+    switch (type) {
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        return 1;
+    }
+    return 0;
+}
+
+typedef struct {
+    int vertex[3];
+    float length;
+    int geometry;
+    char pad14[0x2C];
+} __attribute__((aligned(8))) CollisionEdgeInfo;
+
+extern void MakeGeometryPointerCollisionEdgeInfo(CollisionEdgeInfo *, int *, int, float);
+extern int GetCollisionEdgePointerOtherSideCollisionEdge(int *, CollisionEdgeInfo *);
+
+int ExchangeGeometryPointerCollisionEdgeOtherSideInfo(CollisionEdgeInfo *dst, CollisionEdgeInfo *src)
+{
+    int vertex[4];
+
+    if (GetCollisionEdgePointerOtherSideCollisionEdge(vertex, src)) {
+        MakeGeometryPointerCollisionEdgeInfo(dst, vertex, src->geometry == 0, src->length);
+        return 1;
+    }
+    *dst = *src;
+    return 0;
 }
