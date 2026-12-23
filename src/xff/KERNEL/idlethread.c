@@ -47,10 +47,18 @@ EE_LONG iosGetClockSecond(unsigned char *c)
     return mktime(&t);
 }
 
+#ifdef TARGET_PC
+extern void ee_kernel_interrupt_point(void);
+#endif
+
 static void func_00000910(void)
 {
     ClockValue value;
     for (;;) {
+#ifdef TARGET_PC
+        /* Only interrupts end the Original's idle loop: hand the frame back. */
+        ee_kernel_interrupt_point();
+#endif
         iosRecvMsg(&B_0004E5B0, 0, 0);
         if (--D_00040598 >= 0)
             continue;

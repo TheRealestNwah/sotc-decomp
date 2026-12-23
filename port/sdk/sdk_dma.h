@@ -61,6 +61,8 @@ sceDmaChan *sceDmaGetChan(int id);
 /* Sends the source chain whose first tag is at DMA address addr (bit 31
  * set: scratchpad). Returns 0, or -1 for a bad channel or chain. */
 int sceDmaSend(sceDmaChan *chan, uint32_t addr);
+/* Sends qwc quadwords from addr (normal mode, no tags). */
+int sceDmaSendN(sceDmaChan *chan, uint32_t addr, uint32_t qwc);
 int sceDmaSync(sceDmaChan *chan, int mode, int timeout);
 
 /* libpkt: a VIF1 DMA packet built in place. The buffer must be 16-byte

@@ -797,3 +797,21 @@ int ee_EIntr(void)
     deliver_pending();
     return was;
 }
+
+Fiber *ee_kernel_current_fiber(void)
+{
+    return k.current ? k.current->fiber : NULL;
+}
+
+/* shortcut: a thread terminated while on one of these leaks its own fiber. */
+void ee_kernel_switch_fiber(Fiber *to)
+{
+    Thread *t = k.current;
+    Fiber *from;
+
+    if (!t)
+        return;
+    from = t->fiber;
+    t->fiber = to;
+    fiber_switch(from, to);
+}

@@ -1029,6 +1029,10 @@ ModObj_isysCreateModuleObjExisted *isysCreateModuleObjExisted(ModInfo_isysCreate
     return obj;
 }
 
+#ifdef TARGET_PC
+extern void port_resolve_imports(void);
+#endif
+
 static inline int resolve_module(char *object) {
     int pending;
     iosResetCpuRapCounter(2);
@@ -1043,6 +1047,9 @@ static inline int resolve_module(char *object) {
         *(int *)(object + 0x2C) |= 0x20000000;
     }
     iosGetCpuRapCountPar1Int();
+#ifdef TARGET_PC
+    port_resolve_imports();
+#endif
     return pending;
 }
 
@@ -1306,9 +1313,21 @@ static inline void launch(Module_IosCdvdManagerSimulation *m) {
 /* Loads and launches three E modules. The helpers share the caller's one CdFile, as the
    Original's 0x60 frame has a single CdFile; readE is readEModule's body (its calls
    cross-jump), readA a variant whose two calls don't. */
+#ifdef TARGET_PC
+extern void entrymanager(void);
+extern int gamecore(void);
+#endif
+
 int IosCdvdManagerSimulation(void) {
     Module_IosCdvdManagerSimulation *m;
     CdFile file;
+
+#ifdef TARGET_PC
+    /* The port links MANAGER and GAMECORE in: no loading, just their entries. */
+    entrymanager();
+    gamecore();
+    return 1;
+#endif
 
     if ((iosDefaultPadData & 0x900) != 0x900) {
         m = readA(RO_00042AC8, rootPtn, &file);
@@ -1360,6 +1379,10 @@ char *isysGetXffEntryPointPreRelocation(XffHdr *h) {
     return 0;
 }
 
+#ifdef TARGET_PC
+extern void port_register_exports(void *hash);
+#endif
+
 void InitDld(void) {
     iosCdInit();
     InitStrHash(B_00054398, rootPtn, 0x10000);
@@ -1367,7 +1390,12 @@ void InitDld(void) {
     isysInitGroup(needResolveModuleGroup);
     isysInitGroup(symbolDefModuleGroup);
     LoaderSysGetMemoryInfo(B_00054330);
+#ifndef TARGET_PC /* no Loader module list: the modules aren't loaded by this */
     func_00008CE0(B_00054330 + 0x20, (void *)*(int *)(B_00054330 + 0x64), rootPtn);
+#else
+    port_register_exports(B_00054398);
+    port_resolve_imports();
+#endif
     isysCreateExceptionThread();
 }
 
@@ -1504,6 +1532,9 @@ int isysResolveAllProgramModule(void) {
     if (object != 0) {
         isysGroupForExit(object, 0);
     }
+#ifdef TARGET_PC
+    port_resolve_imports(); /* MANAGER and GAMECORE are not in the group */
+#endif
     return 1;
 }
 
@@ -1700,7 +1731,11 @@ int isysGetSymdefModuleObjNum(void) {
 
 static int func_0000A1A8(int buf, void *name, int size) {
     int fd = iosLoaderFOpen(name, 1, 0);
+#ifdef TARGET_PC
+    iosLoaderFRead(fd, buf, size, 0); /* a fourth argument the read never takes */
+#else
     iosLoaderFRead(fd, buf, size);
+#endif
     return iosLoaderFClose(fd);
 }
 

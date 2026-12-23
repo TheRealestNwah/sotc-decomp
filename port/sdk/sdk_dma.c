@@ -47,6 +47,10 @@ int sceDmaSync(sceDmaChan *chan, int mode, int timeout)
     return 0;
 }
 
+/* The port is linked here (sotc_low_memory), and its statics, the modules' data
+ * among them, lie below the heap's RAM. */
+#define PORT_IMAGE_BASE 0x400000u
+
 /* A DMA address (bit 31: scratchpad, else physical) as a pointer to qwords
  * quadwords of game memory, or NULL. */
 static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords)
@@ -60,7 +64,7 @@ static const uint8_t *dma_ptr(uint32_t addr, uint32_t qwords)
         if (spr > LOWMEM_SCRATCHPAD_SIZE || size > LOWMEM_SCRATCHPAD_SIZE - spr)
             return NULL;
         addr = LOWMEM_SCRATCHPAD_BASE + spr;
-    } else if (addr < ram || addr >= LOWMEM_EE_RAM_END || size > LOWMEM_EE_RAM_END - addr) {
+    } else if (addr < PORT_IMAGE_BASE || addr >= LOWMEM_EE_RAM_END || size > LOWMEM_EE_RAM_END - addr) {
         return NULL;
     }
     return (const uint8_t *)(uintptr_t)addr;
@@ -142,6 +146,20 @@ static void emit(sceDmaChan *chan, struct vif *v, const uint8_t *data, uint32_t 
     } else if (chan == &chans[SCE_DMA_VIF1]) {
         vif_feed(v, data, qwords);
     }
+}
+
+int sceDmaSendN(sceDmaChan *chan, uint32_t addr, uint32_t qwc)
+{
+    struct vif v = { sdk_gs_translator(), 0, 0 };
+    const uint8_t *data = dma_ptr(addr, qwc);
+
+    if (!data || (chan != &chans[SCE_DMA_VIF1] && chan != &chans[SCE_DMA_GIF])) {
+        stats.errors++;
+        return -1;
+    }
+    stats.sends++;
+    emit(chan, &v, data, qwc);
+    return 0;
 }
 
 int sceDmaSend(sceDmaChan *chan, uint32_t addr)

@@ -111,15 +111,25 @@ void iosInitIntrSystem(void)
     B_0004F5EC = 0;
 }
 
+#ifdef TARGET_PC
+/* The port has no timer: the bus clock's ticks (150 MHz) come from the kernel's
+ * virtual clock, so a run with the same inputs reads the same times. */
+extern unsigned EE_LONG ee_kernel_time(void);
+#endif
+
 EE_LONG iosGetTCount(void)
 {
+#ifdef TARGET_PC
+    return ee_kernel_time() * 150;
+#else
     return B_0004F5E0;
+#endif
 }
 
 #ifdef TARGET_PC
 EE_LONG iosGetTCountExtension(void)
 {
-    PORT_UNIMPLEMENTED();
+    return iosGetTCount();
 }
 #else
 EE_LONG iosGetTCountExtension(void)
@@ -149,7 +159,7 @@ void iosResetCpuRapCounter(int mode)
 #ifdef TARGET_PC
 float iosGetCpuRapCountPar1Int(void)
 {
-    PORT_UNIMPLEMENTED();
+    return 0.0f; /* the profiler's lap times */
 }
 #else
 float iosGetCpuRapCountPar1Int(void)

@@ -13,6 +13,16 @@
  */
 #include "port.h"
 #include "common.h"
+#ifdef TARGET_PC
+/* The adapters' calls (port/sdk), declared here as Game code declares the SDK's. */
+extern void sdk_gs_write_priv(unsigned int offset, unsigned EE_LONG value);
+extern const unsigned char *sdk_gs_privregs(void);
+typedef struct { unsigned int chcr; } PortDmaChan; /* sceDmaChan's first register */
+extern PortDmaChan *sceDmaGetChan(int id);
+extern int sceDmaSend(PortDmaChan *chan, unsigned int addr);
+extern int sceDmaSendN(PortDmaChan *chan, unsigned int addr, unsigned int qwc);
+int iosGetField(void);
+#endif
 
 typedef unsigned EE_LONG u_long;
 
@@ -197,10 +207,7 @@ extern GsWork B_00065550;
 
 /* Volatile local arrays reproduce the repeated reloads. */
 #ifdef TARGET_PC
-void iosDumpDMAStatus(int ch)
-{
-    PORT_UNIMPLEMENTED();
-}
+void iosDumpDMAStatus(int ch) { (void)ch; } /* the port has no DMA registers to dump */
 #else
 void iosDumpDMAStatus(int ch) {
     volatile unsigned int chcr[2] = {*(volatile unsigned int *)0x10009000, *(volatile unsigned int *)0x1000A000};
@@ -233,10 +240,7 @@ void iosDumpDMAStatus(int ch) {
 #endif
 
 #ifdef TARGET_PC
-void iosDumpVIF1Status(void)
-{
-    PORT_UNIMPLEMENTED();
-}
+void iosDumpVIF1Status(void) {}
 #else
 void iosDumpVIF1Status(void) {
     Str2 yn;
@@ -277,10 +281,7 @@ void iosDumpVIF1Status(void) {
 #endif
 
 #ifdef TARGET_PC
-void iosDumpGIFStatus(void)
-{
-    PORT_UNIMPLEMENTED();
-}
+void iosDumpGIFStatus(void) {}
 #else
 void iosDumpGIFStatus(void) {
     Str2 t0, t1, t2, t3, t4;
@@ -489,7 +490,17 @@ static void func_00014948(void) {
 #ifdef TARGET_PC
 static void func_00014BD8(void)
 {
-    PORT_UNIMPLEMENTED();
+    int flip = B_00065550.flip;
+    int i = flip & 1;
+
+    sdk_gs_write_priv(0x00, *(unsigned EE_LONG *)&B_00065550.env[i].pmode);
+    sdk_gs_write_priv(0x20, *(unsigned EE_LONG *)&B_00065550.env[i].smode2);
+    sdk_gs_write_priv(0x90, *(unsigned EE_LONG *)&B_00065550.env[i].dispfb2);
+    sdk_gs_write_priv(0x70, *(unsigned EE_LONG *)&B_00065550.env[i].dispfb1);
+    sdk_gs_write_priv(0xA0, *(unsigned EE_LONG *)&B_00065550.env[i].display2);
+    sdk_gs_write_priv(0x80, *(unsigned EE_LONG *)&B_00065550.env[i].display1);
+    sdk_gs_write_priv(0xE0, *(unsigned EE_LONG *)&B_00065550.env[i].bgcolor);
+    B_00065550.flip = flip ^ 1;
 }
 #else
 static void func_00014BD8(void) {
@@ -566,7 +577,7 @@ void iosGsResizeRootDC(void) {
 #ifdef TARGET_PC
 static inline void send_path3(EE_LONG addr, EE_LONG qwc)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaSendN(sceDmaGetChan(2 /* GIF */), addr & 0x0FFFFFFF, qwc);
 }
 #else
 static inline void send_path3(EE_LONG addr, EE_LONG qwc) {
@@ -793,7 +804,7 @@ void iosResetGraph(short mode, short inter, short omode, short ffmode) {
 #ifdef TARGET_PC
 void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaSendN(sceDmaGetChan(1 /* VIF1 */), addr & 0x0FFFFFFF, qwc);
 }
 #else
 void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc) {
@@ -813,7 +824,7 @@ void iosDmaSendPath1(EE_LONG addr, EE_LONG qwc) {
 #ifdef TARGET_PC
 void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaSendN(sceDmaGetChan(1 /* VIF1 */), addr & 0x0FFFFFFF, qwc);
 }
 #else
 void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc) {
@@ -833,7 +844,7 @@ void iosDmaSendPath2(EE_LONG addr, EE_LONG qwc) {
 #ifdef TARGET_PC
 void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaSendN(sceDmaGetChan(2 /* GIF */), addr & 0x0FFFFFFF, qwc);
 }
 #else
 void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc) {
@@ -853,7 +864,8 @@ void iosDmaSendPath3(EE_LONG addr, EE_LONG qwc) {
 #ifdef TARGET_PC
 void iosDmaSendSChainPath1(void *tag)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaGetChan(1 /* VIF1 */)->chcr |= 0x40 /* TTE */;
+    sceDmaSend(sceDmaGetChan(1 /* VIF1 */), (int)tag & 0x7FFFFFFF);
 }
 #else
 void iosDmaSendSChainPath1(void *tag) {
@@ -873,7 +885,8 @@ void iosDmaSendSChainPath1(void *tag) {
 #ifdef TARGET_PC
 void iosDmaSendSChainPath2(void *tag)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaGetChan(1 /* VIF1 */)->chcr |= 0x40 /* TTE */;
+    sceDmaSend(sceDmaGetChan(1 /* VIF1 */), (int)tag & 0x7FFFFFFF);
 }
 #else
 void iosDmaSendSChainPath2(void *tag) {
@@ -893,7 +906,7 @@ void iosDmaSendSChainPath2(void *tag) {
 #ifdef TARGET_PC
 void iosDmaSendSChainPath3(void *tag)
 {
-    PORT_UNIMPLEMENTED();
+    sceDmaSend(sceDmaGetChan(2 /* GIF */), (int)tag & 0x7FFFFFFF);
 }
 #else
 void iosDmaSendSChainPath3(void *tag) {
@@ -938,7 +951,11 @@ void iosResetPath(void) {
 #ifdef TARGET_PC
 int iosSyncV(int n)
 {
-    PORT_UNIMPLEMENTED();
+    int i;
+
+    for (i = 0; i < n + 1; i++)
+        waitVscheduler();
+    return iosGetField();
 }
 #else
 int iosSyncV(int n) {
@@ -952,7 +969,10 @@ int iosSyncV(int n) {
 #ifdef TARGET_PC
 int iosGetField(void)
 {
-    PORT_UNIMPLEMENTED();
+    unsigned EE_LONG csr;
+
+    __builtin_memcpy(&csr, sdk_gs_privregs() + 0x1000, 8);
+    return (csr >> 13) & 1;
 }
 #else
 int iosGetField(void) { return (*(volatile unsigned EE_LONG *)0x12001000 >> 13) & 1; }
