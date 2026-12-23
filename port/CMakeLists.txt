@@ -177,6 +177,19 @@ if(SOTC_PORT_SDL)
   target_link_libraries(gsframe PRIVATE sotc_render_gpu)
 endif()
 
+# All Game code, compiled for the port. Much of it doesn't compile yet, so it
+# isn't part of the default build; tools/port_compile.py counts what does.
+file(GLOB SOTC_GAME_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/../src/xff/*/*.c")
+add_library(sotc_game OBJECT EXCLUDE_FROM_ALL ${SOTC_GAME_SOURCES})
+target_compile_definitions(sotc_game PRIVATE TARGET_PC)
+target_include_directories(sotc_game PRIVATE "${PROJECT_SOURCE_DIR}/../include")
+# The C dialect gcc 2.96 took. Warnings are off: pointer and int conversions
+# are what the low address space is for (ADR 0020). An implicit declaration
+# stays an error, since it would pass the wrong registers on x64.
+set_target_properties(sotc_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
+target_compile_options(sotc_game PRIVATE -Wno-everything -Werror=implicit-function-declaration
+  -fno-strict-aliasing -ffp-contract=off)
+
 include(CTest)
 if(BUILD_TESTING)
   add_library(sotc_synthetic STATIC tests/synthetic.c)
