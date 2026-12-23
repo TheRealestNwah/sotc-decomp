@@ -25,23 +25,12 @@ static inline char *dldModule(unsigned int *reference)
     return 0;
 }
 
-static inline char *dldEntry(unsigned int *reference)
+static inline char *dldEntry(unsigned int *h)
 {
-    unsigned int encoded = *reference;
-    unsigned int offset = encoded & 0x3FFFF;
-    char *module;
-
-    if (offset)
-        module = *(char **)((char *)reference - offset);
-    else
-        module = 0;
-    if (module && module != (char *)DldSysUndefSymbol) {
-        int index = (encoded >> 18) & 0xFFF;
-        char *definition = *(char **)(module + 8);
-        char *data = *(char **)(module + 0x10);
-        return data + index * *(int *)(definition + 0xC);
-    }
-    return 0;
+    unsigned int v = *h;
+    int off = v & 0x3FFFF;
+    int *t = off != 0 ? *(int **)((char *)h - off) : 0;
+    return t != 0 && t != (int *)DldSysUndefSymbol ? (char *)t[4] + ((v >> 18) & 0xFFF) * ((int *)t[2])[3] : 0;
 }
 
 typedef struct {
@@ -49,49 +38,40 @@ typedef struct {
     int data;
 } Entry;
 
-/* Parked: 6 diffs (28 before permuter runs; writing the loop test's address as
- * i + (int)first gives the Original's addu operand order (7 -> 6); passing the entry as CheckControlDef's fourth
- * argument took it from 13 to 10, and deriving ent from q took it to 7). Remaining: the
- * D_00139F7C walk sets up its loop constants (lui s5/s4, addiu s0, daddu s2) in a different
- * order, and the Original recomputes ent as first + i (addu a3) at the top of the body,
- * where gcc derives ent from q. Computing
- * ent as first + i gets CSE'd with the loop test (10 diffs). */
-#ifdef NONMATCHING
+/* Runs the first entry of a SECondKind list whose condition holds (or is ELSE_ALWAYS) and that starts something.
+   Both loops share i, set once at the top; the first has to be a while loop with i++ in the body (a for loop
+   changes which address gets strength-reduced). */
 static int func_000EC698(unsigned int *list, void *ctx)
 {
     Entry *first = (Entry *)dldEntry(list);
     char *elseAlways = ControlDef_ELSE_ALWAYS;
     char *e;
-    char *def;
     int r;
-    int failed;
-    int i;
-    int j = 0;
+    int i = 0;
 
     if (D_00139F7C) {
-        char *q = (char *)first + 4;
-        for (i = 0; (e = dldEntry((unsigned int *)(i + (int)first))) != 0; q += 8, i += 8) {
+        while ((e = dldEntry(&first[i].ref)) != 0) {
+            Entry *ent = &first[i];
+
             if (e != elseAlways) {
-                Entry *ent = (Entry *)(q - 4);
                 if (*(char **)(dldModule(&ent->ref) + 8) == _ControlDef) {
-                    def = D_00139F7C;
-                    if (CheckControlDef(D_00139F78, D_00139F7C, def + 0x760, ent) <= 0)
-                        continue;
+                    if (CheckControlDef(D_00139F78, D_00139F7C, D_00139F7C + 0x760, ent) <= 0)
+                        goto next;
                 } else {
-                    failed = !execCondition(D_00139F78, ent);
-                    if (failed)
-                        continue;
+                    if (!execCondition(D_00139F78, ent))
+                        goto next;
                 }
             }
-            r = func_000ED618(q, ctx);
+            r = func_000ED618(&first[i].data, ctx);
             if (r)
                 return r;
+        next:;
+            i++;
         }
-        return 0;
     } else {
         int status[8];
-        char *lgp = 0;
         char *gp;
+        char *lgp = 0;
         char *lc;
 
         if (D_00139F78) {
@@ -105,18 +85,17 @@ static int func_000EC698(unsigned int *list, void *ctx)
             gp = lgp;
         if (gp)
             GetControlCheckStatusFromGP(status, gp);
-        for (; (e = dldEntry(&first[j].ref)) != 0; j++) {
+        for (; (e = dldEntry(&first[i].ref)) != 0; i++) {
             if (e != elseAlways) {
                 if (!gp)
                     continue;
-                if (CheckControlDefByStatus(status, &first[j]) <= 0)
+                if (CheckControlDefByStatus(status, &first[i]) <= 0)
                     continue;
             }
-            r = func_000ED618(&first[j].data, ctx);
+            r = func_000ED618(&first[i].data, ctx);
             if (r)
                 return r;
         }
-        return 0;
     }
+    return 0;
 }
-#endif
