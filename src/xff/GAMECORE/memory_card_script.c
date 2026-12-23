@@ -2,6 +2,7 @@
  * accesses the card for them. Needs -fno-strict-aliasing (config/ee_cflags.json).
  * func_000661D0 and func_000685E0 need func_00065580 defined earlier in this file: their delay slots
  * depend on it. */
+#include "script_ctrl_def.h"
 #include "gc_global.h"
 #include "gamecore/memory_card_script.h"
 #include "vu0.h"
@@ -19,7 +20,7 @@ extern void *DldSysUndefSymbol;
 extern SavePointList SH_SavePointDEFAULT;
 extern int mcMainNeedCluster;
 extern int SeList_cancel2;
-extern char *ScriptCtrlDef_SCRPlayerPrayEnd;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerPrayEnd;
 extern int ScriptSpriteMenuObjDef_SPRITE_SAVE;
 extern int ScriptSpriteMenuObjDef_SPRITE_LOAD;
 extern int vschedGameTimeExec;
@@ -1475,7 +1476,8 @@ void memoryCardSaveScript(SpriteParam *parameters)
         scrRun();
     }
     gameModeCls(1);
-    CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), *(int *)(ScriptCtrlDef_SCRPlayerPrayEnd + 4));
+    CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
+                                        ScriptCtrlDef_SCRPlayerPrayEnd->status);
     if (wasExec)
         vschedGameTimeExec = 1;
     ScrSpriteParamEnd(&local, 1);

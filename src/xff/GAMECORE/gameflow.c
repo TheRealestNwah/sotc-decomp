@@ -7,6 +7,7 @@
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
+#include "script_ctrl_def.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "boss_status.h"

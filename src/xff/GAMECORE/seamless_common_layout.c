@@ -29,8 +29,8 @@ static void func_000128E0(int level);
 
 void deleteSeamlessCommonLayout(char *s)
 {
-    int i = *(int *)(s + 0xC);
-    Segment *p = *(Segment **)(s + 0x10);
+    int i = ((DldModule *)s)->count;
+    Segment *p = (Segment *)((DldModule *)s)->data;
 
     while (--i != -1) {
         if (p->stage >= 0) {
@@ -43,8 +43,8 @@ void deleteSeamlessCommonLayout(char *s)
 
 void initSeamlessCommonLayout(char *p)
 {
-    int n = *(int *)(p + 0xC);
-    Entry *e = *(Entry **)(p + 0x10);
+    int n = ((DldModule *)p)->count;
+    Entry *e = (Entry *)((DldModule *)p)->data;
 
     while (n--) {
         e->result = e->func(e);

@@ -1,6 +1,7 @@
 #ifndef GAMECORE_LEO_BOSS_H
 #define GAMECORE_LEO_BOSS_H
 
+#include "script_ctrl_def.h"
 #include "script_class.h"
 #include "gc_global.h"
 #include "common.h"
@@ -17,8 +18,8 @@ extern char rootPtn[];
 extern Vec ZUnitVector;
 extern Vec YUnitVector;
 extern int *ScrParam_leoTorchLimit;
-extern int *ScriptCtrlDef_SCRLeoTorchFinish;
-extern int *ScriptCtrlDef_SCRTorchRebirth;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRLeoTorchFinish;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRTorchRebirth;
 extern int SkelFocusDef_LEO_NECK_A;
 extern int SkelFocusDef_LEO_CHEST;
 extern int SkelFocusDef_LEO_WAIST;

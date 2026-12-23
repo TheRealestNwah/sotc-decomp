@@ -1,10 +1,7 @@
 #ifndef GAMECORE_GAMEFLOW_H
 #define GAMECORE_GAMEFLOW_H
 
-typedef struct {
-    int pad0;
-    int status;
-} ScriptCtrlDef;
+#include "script_ctrl_def.h"
 
 typedef struct {
     int done;

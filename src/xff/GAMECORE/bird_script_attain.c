@@ -1,4 +1,5 @@
 /* Bird boss script functions: the landing position and the rotation motion keys. */
+#include "script_ctrl_def.h"
 #include "motion_class.h"
 #include "gamecore/boss_ai_work.h"
 #include "object_class.h"
@@ -7,11 +8,6 @@
 typedef struct {
     float x, y, z, w;
 } __attribute__((aligned(16))) Vec4;
-
-typedef struct ScriptCtrlDef {
-    int unk0;
-    int status;
-} ScriptCtrlDef;
 
 extern ScriptCtrlDef *ScriptCtrlDef_SCRStopL;
 extern ScriptCtrlDef *ScriptCtrlDef_SCRStopR;

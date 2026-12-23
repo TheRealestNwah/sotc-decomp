@@ -379,7 +379,7 @@ void player_HellDangerDetect(int obj, char *work)
     Vec4 *off;
 
     chr = GetCharacterClass(obj);
-    CharaCtrlResetScriptCtrlStatus(obj, *(int *)(((char *)ScriptCtrlDef_SCRPlayerHellDanger) + 4));
+    CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHellDanger->status);
     m = *(int *)(((ObjCharacter *)chr)->anim);
     if (m != 0 && (m == PHMotionKind_PLAYER_RUN || m == PHMotionKind_PLAYER_RUN_WITH_SWORD))
         f = 0.855f;
@@ -429,7 +429,7 @@ void player_HellDangerDetect(int obj, char *work)
     if (ClipCollisionFinder(clip, &tmp, &cp, col)) {
         *(s128 *)(work + 0x60) = neg.q;
         CopyGeometryPointer(work + 0x70, clip);
-        CharaCtrlSetScriptCtrlStatus(obj, *(int *)(((char *)ScriptCtrlDef_SCRPlayerHellDanger) + 4));
+        CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHellDanger->status);
     }
 }
 
@@ -507,8 +507,8 @@ void player_initAvoidDangerCliffWork(int arg0, void *arg1)
     CopyGeometryPointer(arg1 + 0x10, InitialGeometryPointer);
     CopyGeometryPointer(arg1 + 0x70, InitialGeometryPointer);
     (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *((s128 *)((ObjLayout *)GetLayoutClass(arg0))->worldPos);
-    CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
-    CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerHellDanger) + 4)));
+    CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
+    CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerHellDanger->status);
 }
 
 /* Resets the cliff avoidance work. */
@@ -518,8 +518,8 @@ void player_resetAvoidDangerCliffWork(int arg0, void *arg1)
     CopyGeometryPointer(arg1 + 0x10, InitialGeometryPointer);
     CopyGeometryPointer(arg1 + 0x70, InitialGeometryPointer);
     (*(s128 *)((char *)(arg1) + 0x50)) = (s128) *((s128 *)((ObjLayout *)GetLayoutClass(arg0))->worldPos);
-    CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
-    CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerHellDanger) + 4)));
+    CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
+    CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerHellDanger->status);
 }
 
 /* Looks for a cliff edge to hang from and sets the control status. */
@@ -528,10 +528,10 @@ void player_CliffDetect(void *arg0, int arg1)
     ObjCharacter *temp_s0;
 
     temp_s0 = GetCharacterClass(arg0);
-    CharaCtrlResetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
-    if (func_0007E608(arg1 + 0x10, temp_s0->finder, (*(int *)((char *)(temp_s0) + 0x138)),
-                      (*(int *)((char *)(temp_s0) + 0x134))) != 0) {
-        CharaCtrlSetScriptCtrlStatus(arg0, (*(int *)((char *)(ScriptCtrlDef_SCRPlayerFallDanger) + 4)));
+    CharaCtrlResetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
+    if (func_0007E608(arg1 + 0x10, temp_s0->finder, (int)temp_s0->lastWorldPos,
+                      (int)temp_s0->worldPos) != 0) {
+        CharaCtrlSetScriptCtrlStatus(arg0, ScriptCtrlDef_SCRPlayerFallDanger->status);
     }
 }
 
@@ -543,8 +543,8 @@ void player_setDangerEdgePoint(void *a, char *b)
     charrootdyn_setVColFindFlag(c, g, 0.0f);
     charrootdyn_resetVColEdgeFindFlag(c);
     AddTwoWayLinkNext(GetLayoutClass(GetGeometryPointerObject(g)) + 0x118, c + 0xF60);
-    *(int *)(c + 0xE70) = 1;
-    CopyGeometryPointer(c + 0xE90, g);
+    ((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->edge = 1;
+    CopyGeometryPointer(((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->edgePoint, g);
 }
 
 /* The same, on the plane on the other side of the edge. */
@@ -558,8 +558,8 @@ void player_setDangerEdgeOtherSidePlanePoint(void *obj, char *edge)
     charrootdyn_setVColFindFlag(c, gp, 0.0f);
     charrootdyn_resetVColEdgeFindFlag(c);
     AddTwoWayLinkNext(GetLayoutClass(GetGeometryPointerObject(gp)) + 0x118, c + 0xF60);
-    *(int *)(c + 0xE70) = 1;
-    CopyGeometryPointer(c + 0xE90, gp);
+    ((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->edge = 1;
+    CopyGeometryPointer(((ClimbInfo *)((ObjCharacter *)c)->edgeInfo)->edgePoint, gp);
 }
 
 /* Parents the layout object to the point in the cliff work. */
@@ -577,9 +577,9 @@ void player_AvoidDangerCliff(void *chara, int work)
 
     player_HellDangerDetect(chara, work);
     cls = GetCharacterClass(chara);
-    CharaCtrlResetScriptCtrlStatus(chara, *(int *)((char *)ScriptCtrlDef_SCRPlayerFallDanger + 4));
-    if (func_0007E608(work + 0x10, cls->finder, *(int *)((char *)cls + 0x138), *(int *)((char *)cls + 0x134)) != 0) {
-        CharaCtrlSetScriptCtrlStatus(chara, *(int *)((char *)ScriptCtrlDef_SCRPlayerFallDanger + 4));
+    CharaCtrlResetScriptCtrlStatus(chara, ScriptCtrlDef_SCRPlayerFallDanger->status);
+    if (func_0007E608(work + 0x10, cls->finder, (int)cls->lastWorldPos, (int)cls->worldPos) != 0) {
+        CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRPlayerFallDanger->status);
     }
     pos = (s128 *)((ObjLayout *)GetLayoutClass(chara))->worldPos;
     last = (s128 *)(work + 0x50);

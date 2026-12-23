@@ -1,3 +1,4 @@
+#include "script_class.h"
 #include "camera_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -326,12 +327,12 @@ void SCRRockReset(void *character)
 
 static void set_rock_falling(void *obj)
 {
-    (*(int **)(GetScrLwsOriClass(obj) + 0x1208))[4] = 1;
+    ((int *)((ScriptDemoObject *)GetScrLwsOriClass(obj))->work)[4] = 1;
 }
 
 static void clear_rock_falling(void *obj)
 {
-    (*(int **)(GetScrLwsOriClass(obj) + 0x1208))[4] = 0;
+    ((int *)((ScriptDemoObject *)GetScrLwsOriClass(obj))->work)[4] = 0;
 }
 
 /* Starts and ends a leaf's random horizontal gust and applies it to the position. */

@@ -1,5 +1,6 @@
 /* The GAMECORE ending demo Source group (demo_end_setHorseBridle .. demo_EndTitleStart). */
 
+#include "script_ctrl_def.h"
 #include "demo_object.h"
 #include "object_class.h"
 #include "dld.h"
@@ -65,8 +66,8 @@ extern char *SDemoStationedMotOriData_ENDDEMO2_CAMERA, *SDemoStationedMotOriData
     *SDemoStationedMotOriData_ENDDEMO2_GUARD_A, *SDemoStationedMotOriData_ENDDEMO2_GUARD_B,
     *SDemoStationedMotOriData_ENDDEMO2_GUARD_C, *SDemoStationedMotOriData_ENDDEMO2_GUARD_D,
     *SDemoStationedMotOriData_ENDDEMO2_GUARD_E, *SDemoStationedMotOriData_ENDDEMO2_LWS;
-extern CtrlDef *ScriptCtrlDef_SCRDemoCharaMaru, *ScriptCtrlDef_SCRDemoCharaBatsu, *ScriptCtrlDef_SCRDemoCharaSankaku,
-    *ScriptCtrlDef_SCRDemoCharaShikaku, *ScriptCtrlDef_SCRDemoCharaR1;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRDemoCharaMaru, *ScriptCtrlDef_SCRDemoCharaBatsu,
+    *ScriptCtrlDef_SCRDemoCharaSankaku, *ScriptCtrlDef_SCRDemoCharaShikaku, *ScriptCtrlDef_SCRDemoCharaR1;
 extern int endingReady;
 extern Pad padManagerData;
 extern char rootPtn[];

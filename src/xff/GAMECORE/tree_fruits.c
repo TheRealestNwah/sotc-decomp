@@ -1,4 +1,6 @@
 /* The fruits on the trees: which ones of a tree were already taken. */
+#include "script_class.h"
+
 extern int D_0017A028; /* current tree id */
 extern int D_0017A02C; /* next fruit number */
 
@@ -35,7 +37,7 @@ void nico_setFruitsFlag(void *object)
 {
     char *c = GetScrLwsOriClass(object);
 
-    fruitsFlagSet(*(unsigned int *)(c + 0x121C), *(int *)(c + 0x1224));
+    fruitsFlagSet(((ScriptDemoObject *)c)->fruitTree, ((ScriptDemoObject *)c)->fruit);
 }
 
 int setScriptAnimationObjChildStatus(void *object)
@@ -43,7 +45,7 @@ int setScriptAnimationObjChildStatus(void *object)
     int taken = fruitsFlagChk(D_0017A028, D_0017A02C);
     char *work = GetScrLwsOriClass(object);
 
-    *(int *)(work + 0x121C) = D_0017A028;
+    ((ScriptDemoObject *)work)->fruitTree = D_0017A028;
     *(int *)(work + 0x1220) = 0;
     *(int *)(work + 0x1224) = D_0017A02C;
     if (taken)

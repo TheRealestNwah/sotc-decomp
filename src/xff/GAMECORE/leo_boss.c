@@ -109,10 +109,10 @@ static void func_00063C70(int *arg)
             StageLayout_LEO_TORCH3->obj) {
             torch = getTorchObj(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]));
             if (_omakeGetFlagChk(0x10)) {
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRLeoTorchFinish->status);
                 B_0018AF80 = 1;
             }
             if (B_0018AF80 == 2) {
@@ -134,10 +134,10 @@ static void func_00063C70(int *arg)
                 CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH1_ANIM->obj);
                 CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH2_ANIM->obj);
                 CharaCtrlResetAllScriptCtrlStatus((void *)StageLayout_LEO_TORCH3_ANIM->obj);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
-                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth[1]);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH0_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH1_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH2_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth->status);
+                CharaCtrlSetScriptCtrlStatus(StageLayout_LEO_TORCH3_ANIM->obj, ScriptCtrlDef_SCRTorchRebirth->status);
                 B_0018AF80 = 2;
             }
         }

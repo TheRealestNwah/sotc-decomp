@@ -1,6 +1,7 @@
 /* Shaman's guards: the guard A, B and D scripts, which follow the shaman,
  * face Dormin while he casts, and fire the guard B bowgun. */
 
+#include "script_ctrl_def.h"
 #include "game_object.h"
 #include "motion_class.h"
 #include "gc_global.h"
@@ -53,9 +54,9 @@ extern int MotionKind_SHAMAN_RUN;
 extern int MotionKind_SHAMAN_SPELL_START;
 extern int MotionKind_SHAMAN_SPELL_LOOP;
 extern int MotionKind_SHAMAN_SPELL_END;
-extern char *ScriptCtrlDef_SCRGoR;
-extern char *ScriptCtrlDef_SCRGoL;
-extern char *ScriptCtrlDef_SCRAccel;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGoR;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRGoL;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRAccel;
 extern int ScriptCtrlDef_SCRGuardADamageFront;
 extern int ScriptCtrlDef_SCRGuardADamageBack;
 extern int ScriptCtrlDef_SCRGuardAssume;
@@ -210,13 +211,13 @@ void guardMainCommon(void *obj, int *flag, void *path, void *hc, char *ctrl, flo
             t = calcProgRotRatio(a, an->turnSpeed * 0.017453293f, gcGlobalVar.animeDelta,
                                  GetCharacterClass(obj)->turnRate * 0.017453293f, an->turnTime);
             if (a > 0.0f) {
-                CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRGoR + 4));
+                CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRGoR->status);
                 SCRCharaTurnDirectInput(obj, t);
             } else if (a < 0.0f) {
-                CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRGoL + 4));
+                CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRGoL->status);
                 SCRCharaTurnDirectInput(obj, -t);
             }
-            CharaCtrlSetScriptCtrlStatus(obj, *(int *)(ScriptCtrlDef_SCRAccel + 4));
+            CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRAccel->status);
         }
         _setExecBaseMoveWork(hc, 0);
         } else {

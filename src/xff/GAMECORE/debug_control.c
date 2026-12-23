@@ -2087,8 +2087,8 @@ static inline void inl_DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)((char *)l + 0x134) = *pos;
-    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)((ObjLayout *)l)->worldPos = *pos;
+    *(s128 *)((ObjLayout *)l)->x40 = *pos;
     *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
@@ -2266,7 +2266,7 @@ void DebugSetHorsePositionWithTargetOfs(int obj, s128 *ofs)
                         register s128 x __asm__("$3") = pos;
                         *rp = x;
                     }
-                    *(s128 *)((char *)lay + 0x40) = pos;
+                    *(s128 *)((ObjLayout *)lay)->x40 = pos;
                     *(s128 *)lay->vel = *zv;
                     chr = ((char *(*)(int, void *))GetCharacterClass)(cur, rp);
                 }
@@ -2539,7 +2539,7 @@ static void func_00005B68(void)
                     int x, y, z, n;
                     int x2, y2, z2, n2;
 
-                    *(s128 *)&base = *(s128 *)P(GetLayoutClass(target), 0x134);
+                    *(s128 *)&base = *(s128 *)((ObjLayout *)GetLayoutClass(target))->worldPos;
                     {
                         int step = D_00179A5C;
                         float r = 1.0f / (float)step;
@@ -2786,8 +2786,8 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         dx = sx * 1.5f;
         dy = sy * 1.5f;
     }
-    if (F(P(GetLayoutClass(obj), 0x1A8), 0xC) > 0.0f)
-        dist = F(P(GetLayoutClass(obj), 0x1A8), 0xC);
+    if (F(((ObjLayout *)GetLayoutClass(obj))->switches, 0xC) > 0.0f)
+        dist = F(((ObjLayout *)GetLayoutClass(obj))->switches, 0xC);
     {
         char *c = GetCharacterClass(obj);
 
@@ -2800,7 +2800,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
         char *c = GetCharacterClass(GetGeometryPointerObject(lay->parentPoint));
 
         if (c != 0)
-            locked = *(short *)(c + 0x370) == 4;
+            locked = ((ObjCharacter *)c)->type == OBJ_BOSS;
     }
     if (lay != 0) {
         lerp3(&D_00179A60, &D_00179A60, lay->vel, 0.95f);
@@ -2808,7 +2808,7 @@ static void func_000064B0(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch)
             char *o = GetGeometryPointerObject(lay->parentPoint);
             char *c = GetCharacterClass(o);
 
-            if (c != 0 && *(short *)(c + 0x370) == 3) {
+            if (c != 0 && ((ObjCharacter *)c)->type == OBJ_HORSE) {
                 chara = c;
                 target = o;
                 base = chara;
@@ -2994,8 +2994,8 @@ void DebugSetObjectGeometry(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)((char *)l + 0x134) = *pos;
-    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)((ObjLayout *)l)->worldPos = *pos;
+    *(s128 *)((ObjLayout *)l)->x40 = *pos;
     *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
@@ -3023,8 +3023,8 @@ void SetObjectGeo(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)((char *)l + 0x134) = *pos;
-    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)((ObjLayout *)l)->worldPos = *pos;
+    *(s128 *)((ObjLayout *)l)->x40 = *pos;
     *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     if (c != 0) {
@@ -3051,8 +3051,8 @@ void SetObjectGeoAndUnparent(void *obj, void *quat, s128 *pos)
 
     if (l == 0)
         return;
-    **(s128 **)((char *)l + 0x134) = *pos;
-    *(s128 *)((char *)l + 0x40) = *pos;
+    *(s128 *)((ObjLayout *)l)->worldPos = *pos;
+    *(s128 *)((ObjLayout *)l)->x40 = *pos;
     *(s128 *)l->vel = ZeroVector;
     c = GetCharacterClass(obj);
     scale = 100.0f;

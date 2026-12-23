@@ -1,3 +1,4 @@
+#include "script_ctrl_def.h"
 #include "user_path.h"
 #include "control_class.h"
 #include "gc_global.h"

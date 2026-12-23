@@ -1,6 +1,7 @@
 #ifndef GAMECORE_PLAYER_HANG_H
 #define GAMECORE_PLAYER_HANG_H
 
+#include "script_ctrl_def.h"
 #include "common.h"
 
 typedef union {
@@ -17,11 +18,6 @@ typedef struct {
     int copyHit;
 } HangDef;
 
-typedef struct {
-    int pad0;
-    int id;
-} HangScriptDef;
-
 /* Where the player holds on (hangPoint in PlayerWork). */
 typedef struct {
     int valid; /* 0x0: geo is set */
@@ -34,7 +30,7 @@ typedef struct {
     char hand[0x40]; /* 0xB0 */
 } GripWork;
 
-HangScriptDef *tryToCheckCollision6Dir(void *geo, HangVector *pos, HangVector *vec, char *work,
+ScriptCtrlDef *tryToCheckCollision6Dir(void *geo, HangVector *pos, HangVector *vec, char *work,
                                         HangVector *src, HangVector *tbl, void *extra, float off);
 void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work, int noFall);
 void player_initHangPointWork(GripWork *w);

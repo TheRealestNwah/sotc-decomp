@@ -13,6 +13,7 @@
  * gStatGetHorseDemoStageIndex() and lets the hoisted %hi(opFlag) land in
  * setDefaultFsEffect()'s delay slot. */
 
+#include "script_ctrl_def.h"
 #include "game_object.h"
 #include "gc_global.h"
 #include "gamecore/opflow.h"
@@ -28,7 +29,7 @@ extern int opflowMcBootLoadedOptionData;
 extern int vschedGameTime, padManagerData;
 extern int AdpcmSeq_PRESS_START, AdpcmSeq_opening, AdpcmSeq_Mount_lake_amb13, AdpcmSeq_sub_thema;
 extern GameObject *GameObject_KITE_ADVERTISE;
-extern int *ScriptCtrlDef_SCRPlayerSleepStart;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRPlayerSleepStart;
 extern int ScriptAnimationObjDef_E3_HOME_START_CAM_TRIGER;
 extern char ZeroPoint[], IdentityQuaternion[];
 extern char RO_0017CBE0[], RO_0017CBF0[], RO_0017CC00[], RO_0017CC08[];
@@ -277,7 +278,8 @@ void st_opflow(void (*arg0)(void), int *result)
                     scrRun();
                 ReleaseGame(1);
                 reset_game_camera(get_game_camera(get_main_cameraman()));
-                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]), ScriptCtrlDef_SCRPlayerSleepStart[1]);
+                CharaCtrlSetOutsideScriptCtrlStatus(SCRGetFirstObj(&gcGlobalVar.objGroups[OBJ_PLAYER]),
+                                                    ScriptCtrlDef_SCRPlayerSleepStart->status);
                 setHorseAIStopFlag(0);
                 setNowLoadingMessageDisplayFlag(0);
                 fadeIn(0.39999998f, 0, 0);

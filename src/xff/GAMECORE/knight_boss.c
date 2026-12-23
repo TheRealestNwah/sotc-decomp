@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "script_ctrl_def.h"
 #include "game_object.h"
 #include "script_class.h"
 #include "gc_global.h"
@@ -40,11 +41,11 @@ extern SCRDataCtrlWork *getSCRDataCtrlWork(void *);
 extern void CharaCtrlSetScriptCtrlStatus(void *, int);
 extern void *getPlayerColCont2(int);
 extern int ColCont2_IsColStatus(void *, long, long);
-extern int *ScriptCtrlDef_SCRKnightMoveStop;
-extern int *ScriptCtrlDef_SCRKnightShackHead;
-extern int *ScriptCtrlDef_SCRKnightShackBody;
-extern int *ScriptCtrlDef_SCRKnightShackArmRight;
-extern int *ScriptCtrlDef_SCRKnightShackArmLeft;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightMoveStop;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackHead;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackBody;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackArmRight;
+extern ScriptCtrlDef *ScriptCtrlDef_SCRKnightShackArmLeft;
 #define DT (gcGlobalVar.gameDelta)
 #define COL(a) ColCont2_IsColStatus(getPlayerColCont2((int)scr->player), 0x3F0, (a))
 extern void SCRExecBossPreProcess(int);
@@ -161,17 +162,17 @@ int SCRFuncKnightParentMoveControlScriptKey(void *chara, float waitTime, float m
         }
     } else {
         if (COL(0x10) || COL(0x20)) {
-            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackHead[1]);
+            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackHead->status);
         }
         if (COL(0x160) || COL(0x170) || COL(0x180) || COL(0x190) || COL(0x1A0) || COL(0x1C0) || COL(0x1E0) ||
             COL(0x1F0) || COL(0x50)) {
-            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackBody[1]);
+            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackBody->status);
         }
         if (COL(0x60) || COL(0xE0) || COL(0xF0) || COL(0xA0) || COL(0xB0) || COL(0x40)) {
-            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackArmRight[1]);
+            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackArmRight->status);
         }
         if (COL(0x80) || COL(0x100) || COL(0x110) || COL(0xC0) || COL(0xD0)) {
-            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackArmLeft[1]);
+            CharaCtrlSetScriptCtrlStatus(chara, ScriptCtrlDef_SCRKnightShackArmLeft->status);
         }
     }
 }
