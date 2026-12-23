@@ -1,4 +1,4 @@
-/* GAMECORE worm control (createWormCtrlWork .. func_00113118): steers a worm-bodied boss along its path. */
+/* GAMECORE worm control (createWormCtrlWork .. wormOffsetFromGround): steers a worm-bodied boss along its path. */
 #include "gamecore/worm_ctrl.h"
 #include "vu0.h"
 
@@ -105,15 +105,15 @@ extern int chkAttainExecColumn(WormPath *, WormVec *, WormLayout *, WormChar *);
 extern void *getColiGroupByUserPathWork(WormPath *);
 extern void *getRealColJudgeFunc(WormPath *);
 
-static void func_001106D0(WormMove *w);
-static int func_00110A88(WormVec *out, WormMove *p);
-static void func_00110DD8(WormMove *w);
-static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w);
-static void func_00112B08(WormMove *w, WormVec *target);
-static void func_00112FC8(void *obj, WormCtrl *ctrl);
-static void func_00113078(WormCtrl *ctrl);
-static void func_001130A8(WormMove *w, WormVec *pos);
-static void func_00113118(WormMove *w, WormVec *pos);
+static void wormCalcTargetAngles(WormMove *w);
+static int wormGetTurnStart(WormVec *out, WormMove *p);
+static void wormMove(WormMove *w);
+static void wormSteer(WormVec *pos, WormVec *dir, int n, WormMove *w);
+static void wormHeadForTarget(WormMove *w, WormVec *target);
+static void wormInitCtrl(void *obj, WormCtrl *ctrl);
+static void wormForgetTarget(WormCtrl *ctrl);
+static void wormOffsetTarget(WormMove *w, WormVec *pos);
+static void wormOffsetFromGround(WormMove *w, WormVec *pos);
 
 extern const float RO_00181634;
 extern const float RO_00181638;
@@ -319,12 +319,12 @@ void createWormCtrlWork(void *obj, WormCtrl *ctrl, void *reference, void *path)
     ctrl->offsetMode = 0;
     ctrl->offset = 0;
     ctrl->offsetRay = 0;
-    func_00112FC8(obj, ctrl);
+    wormInitCtrl(obj, ctrl);
 }
 
 /*
  * One update: finds the target in the worm's space, picks a point to head for (a curve through the next target, or the
- * target itself), steers there with func_00111218 and moves with func_00110DD8.
+ * target itself), steers there with wormSteer and moves with wormMove.
  */
 void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
 {
@@ -350,12 +350,12 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
         vu0_invert(b->inv[0].f, b->inv[0].f);
         iosInverseMatrix(b->mat, b->inv);
         p->turnRatio = getRatioFromInterp(ctrl->turnTime, gcGlobalVar.dt);
-        func_001106D0(p);
+        wormCalcTargetAngles(p);
         _initMovePathWork(p, &p->range, ctrl->pathParam);
         ctrl->burying = 0;
         if (_compPassagePos(p) != 0) {
             ctrl->target.q = p->target->q;
-            func_00113078(ctrl);
+            wormForgetTarget(ctrl);
         }
         p->falling = 0;
     } while (0);
@@ -385,7 +385,7 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
             if (p->chr->motion == ctrl->stopMotion) {
                 CharaCtrlSetScriptCtrlStatus(p->obj, ScriptCtrlDef_SCRAccel->id);
             } else {
-                int ok = func_00110A88(&u.b.pos, p);
+                int ok = wormGetTurnStart(&u.b.pos, p);
                 float d, len, dt;
                 vu0_apply(&u.b.l, p->mat, &u.b.pos);
                 if (ctrl->direct == 0) {
@@ -417,11 +417,11 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
                 if (ctrl->direct != 0 || len < path->directDist || dt <= 0.0f) {
                     ctrl->direct = 1;
                     if (p->curve == 0)
-                        func_00111218(&p->targetPos, &p->dirMid, 0, p);
+                        wormSteer(&p->targetPos, &p->dirMid, 0, p);
                     else
-                        func_00111218(&p->targetPos, &p->dirNext, 0, p);
+                        wormSteer(&p->targetPos, &p->dirNext, 0, p);
                 } else {
-                    func_00112B08(p, &u.b.pos);
+                    wormHeadForTarget(p, &u.b.pos);
                 }
             }
         } else {
@@ -439,12 +439,12 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
             } else if (p->inRange == 0) {
                 if (path->xA8 != 0) {
                     vu0_apply(&u.t, p->inv, &path->xB0);
-                    func_00111218(&p->targetPos, &u.t, 1, p);
+                    wormSteer(&p->targetPos, &u.t, 1, p);
                 } else {
-                    func_00112B08(p, &p->targetPos);
+                    wormHeadForTarget(p, &p->targetPos);
                 }
             } else {
-                func_00111218(&p->targetPos, &p->dir, 1, p);
+                wormSteer(&p->targetPos, &p->dir, 1, p);
             }
             if (path->xE0 == 0 && p->chr->motion == ctrl->stopMotion) {
                 setLockPassageWork(p->path, 0);
@@ -453,11 +453,11 @@ void updateWormCtrlWork(void *obj, WormCtrl *ctrl, WormPath *path)
             }
         }
     }
-    func_00110DD8(p);
+    wormMove(p);
 }
 
 /* Works out the directions to the target and the next one, in the worm's space, and the turn and pitch towards them. */
-static void func_001106D0(WormMove *w)
+static void wormCalcTargetAngles(WormMove *w)
 {
     FVec4 d0, d1, d2, a, b;
     WormCtrl *ctrl;
@@ -468,10 +468,10 @@ static void func_001106D0(WormMove *w)
     if (w->target == 0)
         return;
     *(s128 *)a = w->target->q;
-    func_001130A8(w, (WormVec *)a);
+    wormOffsetTarget(w, (WormVec *)a);
     if (w->next != 0) {
         *(s128 *)b = w->next->q;
-        func_001130A8(w, (WormVec *)b);
+        wormOffsetTarget(w, (WormVec *)b);
         vu0_sub4(d0, a, &w->path->pos);
         vu0_sub4(d1, b, a);
     } else {
@@ -525,7 +525,7 @@ static void func_001106D0(WormMove *w)
  * Where to start the turn towards the next target: steps back along the mean direction for the time the turn takes.
  * Returns 0 and the target itself when the turn is too long.
  */
-static int func_00110A88(WormVec *out, WormMove *p)
+static int wormGetTurnStart(WormVec *out, WormMove *p)
 {
     WormVec m[4];
     WormVec step;
@@ -585,7 +585,7 @@ static int func_00110A88(WormVec *out, WormMove *p)
 }
 
 /* Applies the fall and the friction to the speed, then turns and moves the layout. */
-static void func_00110DD8(WormMove *w)
+static void wormMove(WormMove *w)
 {
     struct {
         WormVec r;
@@ -676,7 +676,7 @@ static inline void clipRays(int *res, WormVec *from, WormVec *to, void *buf, Wor
     }
 }
 
-/* Locals of func_00111218, in their stack order */
+/* Locals of wormSteer, in their stack order */
 typedef struct {
     WormVec p;          /* 0x10 */
     WormVec d;          /* 0x20 */
@@ -701,7 +701,7 @@ typedef struct {
  * Steers towards pos: sets the acceleration for the wanted speed, turns the heading away from obstacles, walls and the
  * worm's own body, limits it, and blends the result into ctrl->rot.
  */
-static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
+static void wormSteer(WormVec *pos, WormVec *dir, int n, WormMove *w)
 {
     Locals L;
     float turn0;
@@ -1048,7 +1048,7 @@ static void func_00111218(WormVec *pos, WormVec *dir, int n, WormMove *w)
 }
 
 /* Heads for target at the height of offsetMode, or straight for the target when that lies more in the way. */
-static void func_00112B08(WormMove *w, WormVec *target)
+static void wormHeadForTarget(WormMove *w, WormVec *target)
 {
     WormVec tmp;
     WormVec pos;
@@ -1067,7 +1067,7 @@ static void func_00112B08(WormMove *w, WormVec *target)
         vu0_add4(pp, &dir, &w->pos);
         pp->f[3] = 1.0f;
         vu0_apply(&loc, w->mat, pp);
-        func_00113118(w, &loc);
+        wormOffsetFromGround(w, &loc);
         vu0_apply(pp, w->inv, &loc);
     } else if (type == 5) {
         vu0_sub4(&dir, target, &w->pos);
@@ -1090,7 +1090,7 @@ static void func_00112B08(WormMove *w, WormVec *target)
         tmp.q = n2.q;
     else
         tmp.q = w->dir.q;
-    func_00111218(pp, &tmp, 0, w);
+    wormSteer(pp, &tmp, 0, w);
 }
 
 void deleteWormCtrlWork(void)
@@ -1210,7 +1210,7 @@ int getBuryingWormCtrlWork(WormCtrl *ctrl)
 }
 
 /* The defaults of a new work, before its script sets the parameters. */
-static void func_00112FC8(void *obj, WormCtrl *ctrl)
+static void wormInitCtrl(void *obj, WormCtrl *ctrl)
 {
     _resetBaseMoveWork(obj, ctrl);
     resetVelocityWormCtrlWork(obj, ctrl);
@@ -1226,11 +1226,11 @@ static void func_00112FC8(void *obj, WormCtrl *ctrl)
     ctrl->rotColCheck = 0;
     ctrl->obstacle = 0;
     ctrl->selfEvasionUp = 0;
-    func_00113078(ctrl);
+    wormForgetTarget(ctrl);
 }
 
 /* Forgets the way to the last target. */
-static void func_00113078(WormCtrl *ctrl)
+static void wormForgetTarget(WormCtrl *ctrl)
 {
     ctrl->direct = 0;
     ctrl->stopping = 0;
@@ -1242,13 +1242,13 @@ static void func_00113078(WormCtrl *ctrl)
 }
 
 /* Moves a target to the height offsetMode asks for. */
-static void func_001130A8(WormMove *w, WormVec *pos)
+static void wormOffsetTarget(WormMove *w, WormVec *pos)
 {
     WormCtrl *ctrl = w->ctrl;
     u32 mode = ctrl->offsetMode;
 
     if (mode - 2 < 2) {
-        func_00113118(w, pos);
+        wormOffsetFromGround(w, pos);
         return;
     }
     if (mode == 1)
@@ -1258,7 +1258,7 @@ static void func_001130A8(WormMove *w, WormVec *pos)
 }
 
 /* Puts pos at the offset above the ground a vertical ray finds. */
-static void func_00113118(WormMove *w, WormVec *pos)
+static void wormOffsetFromGround(WormMove *w, WormVec *pos)
 {
     float res[20] __attribute__((aligned(16)));
     union { float f[4]; long long l[2]; } end __attribute__((aligned(16)));

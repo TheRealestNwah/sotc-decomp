@@ -72,7 +72,7 @@ static inline int clipTarget(void *p, void *tgt, s128 *out, s128 *plane)
     return r;
 }
 
-static int func_000B4690(char *a, s128 *out, s128 *plane)
+static int tailMoveToHand(char *a, s128 *out, s128 *plane)
 {
     float tgt[4] __attribute__((aligned(16)));
     float diff[4] __attribute__((aligned(16)));
@@ -189,7 +189,7 @@ static inline void rotateByQuat(Vec4 *out, Vec4 *q, Vec4 *v)
                          : : "r"(out), "r"(q), "r"(v) : "memory");
 }
 
-static void func_000B48A8(PartState *p)
+static void tailEnterState(PartState *p)
 {
     int thread = isysGetThisSubThread();
 
@@ -232,7 +232,7 @@ static void func_000B48A8(PartState *p)
 /* Main script loop of the tail of a boss (gextail). Per frame: finds the geometry
    under the layout, resets the script control and advances a small state machine at +0x24/+0x28
    (1: wait for the owner's sub-object to be armed, then 2; 2: until the tail-death control mode or
-   func_000B4690 reports done, then 3), runs func_000B48A8, and by state keeps the tail points
+   tailMoveToHand reports done, then 3), runs tailEnterState, and by state keeps the tail points
    (+0x50/+0x60/+0x70) in sync with the layout (state 1 also forwards bow/sound-bow damage to the
    owner). When the layout falls below y = -1000 it disables layout access and idles forever.
    The +0x28 to +0x24 copy is pinned to $v1 and the y check's operands to $f0/$f1 as in the
@@ -261,10 +261,10 @@ static inline int isDone(char *p, char *pos, char *aux)
 {
     if (GetCharacterClass(isysGetThisSubThread())->controlMode == ControlMode_GEX_TAIL_DEATH)
         return 1;
-    return (*(int *)(p + 0x2C) = func_000B4690(p, (s128 *)pos, (s128 *)aux)) != 0;
+    return (*(int *)(p + 0x2C) = tailMoveToHand(p, (s128 *)pos, (s128 *)aux)) != 0;
 }
 
-static void func_000B4A80(char *p)
+static void tailMain(char *p)
 {
     int self = isysGetThisSubThread();
     char *pos = p + 0x30;
@@ -296,7 +296,7 @@ static void func_000B4A80(char *p)
         case 0:
             break;
         }
-        func_000B48A8(p);
+        tailEnterState(p);
         layout = GetLayoutClass(isysGetThisSubThread());
         next = *(int *)(p + 0x28);
         switch (next) {
@@ -397,5 +397,5 @@ void nico_SmallLizardTailStart(void)
     *(int *)(w + 0x2C) = 0;
     ((Vec4 *)(w + 0x30))->q = ((Vec4 *)*(int *)((char *)l + 0x134))->q;
     ((Vec4 *)(w + 0x40))->q = YUnitVector.q;
-    isysJumpSubThread((void (*)(void))func_000B4A80, w);
+    isysJumpSubThread((void (*)(void))tailMain, w);
 }

@@ -35,7 +35,7 @@ extern void isysJumpSubThread(void *, int);
 extern char *GameObject_KITE_ADVERTISE;
 extern void terminateSmallManager(void);
 
-static void func_000BC4D0(void);
+static void updateAdvertiseKite(void);
 
 /* Fades out the snake's front belly texture. */
 void nico_snakeBellyFrontTexEnd(void)
@@ -83,7 +83,7 @@ void nico_snakeAllTexEnd(void)
     bootTexAlphaAnim(th, D_0017AFB8, 0.0f, -0.05f);
 }
 
-static void func_000BC250(void)
+static void eventMain(void)
 {
     int th = isysGetThisSubThread();
 
@@ -127,7 +127,7 @@ static void func_000BC250(void)
         switch (opflowAdvertiseDemoStat) {
         case 2:
             if (DldSysUndefSymbol != SH_GameObjectKITE_ADVERTISE)
-                func_000BC4D0();
+                updateAdvertiseKite();
             break;
         case 1:
             updateSmallManager(SCRGetFirstObj(gcGlobalVar + 0x2B4));
@@ -150,7 +150,7 @@ void nico_soundScriptStart(void)
     scrRunM(1);
     D_0017AFD0 = 0;
     D_0017AFD4 = 0;
-    isysJumpSubThread(func_000BC250, 0);
+    isysJumpSubThread(eventMain, 0);
 }
 
 int getNowExecEventScriptObj(void)
@@ -169,7 +169,7 @@ void setEventScriptEnable(int arg0)
     D_0017AFD8 = arg0;
 }
 
-static void func_000BC4D0(void)
+static void updateAdvertiseKite(void)
 {
     ((void (*)(int))updateSmallManager)(*(int *)(GameObject_KITE_ADVERTISE + 8));
 }

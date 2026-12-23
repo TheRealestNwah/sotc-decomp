@@ -13,8 +13,8 @@ extern void *_isysCreateObj(void *, int, int, int, int, int);
 extern void isysSetObjImmediateDeleteFunc(void *, int);
 extern ScriptDesc D_0017B8D0;
 
-static void func_0012AE28(void *obj);
-static void T_0012AE40(void *obj);
+static void deleteScriptObjImmediate(void *obj);
+static void deleteScriptObj(void *obj);
 
 char *getEventScriptClass(unsigned char *p)
 {
@@ -65,8 +65,9 @@ unsigned char *createEventScriptObj(void *parent, int extra, int *desc)
     char *c;
     int w;
 
-    o = _isysCreateObj(parent, 0x20, 0xA0, extra + GetScriptObjWorkSize(setupDesc(desc)) + 0x33, (int)T_0012AE40, 4);
-    isysSetObjImmediateDeleteFunc(o, (int)func_0012AE28);
+    o = _isysCreateObj(parent, 0x20, 0xA0, extra + GetScriptObjWorkSize(setupDesc(desc)) + 0x33, (int)deleteScriptObj,
+                       4);
+    isysSetObjImmediateDeleteFunc(o, (int)deleteScriptObjImmediate);
     w = *(int *)o;
     initScriptObj(o, setupDesc(desc), w);
     c = o[8] == 0x20 ? (char *)o + 0x20 : 0;
@@ -75,12 +76,12 @@ unsigned char *createEventScriptObj(void *parent, int extra, int *desc)
     return o;
 }
 
-static void func_0012AE28(void *obj)
+static void deleteScriptObjImmediate(void *obj)
 {
     flushScriptObjImmediate(obj);
 }
 
-static void T_0012AE40(void *obj)
+static void deleteScriptObj(void *obj)
 {
     flushScriptObj((int)obj);
 }

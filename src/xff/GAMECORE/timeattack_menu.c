@@ -129,7 +129,7 @@ float timeAttackTimeScriptEnd(void)
 }
 
 /* Pause menu callback. */
-static void func_000C5750(unsigned char *menu, int *state, int flags, int id)
+static void timeAttackPausePad(unsigned char *menu, int *state, int flags, int id)
 {
     if (flags & 1) {
         if (id == SpriteMenuGetMenuIdByHash(menu, MakeStrHashValue(RO_00180750), MakeStrHashValue(RO_00180768))) {
@@ -147,7 +147,7 @@ static void func_000C5750(unsigned char *menu, int *state, int flags, int id)
 }
 
 /* Pause menu check; jump table at 0x180800. */
-static int func_000C5880(unsigned char *menu, TimeAttack *st)
+static int timeAttackPauseStep(unsigned char *menu, TimeAttack *st)
 {
     if (SpriteMenuIsFadeCheckAllLayer(menu))
         return 0;
@@ -192,7 +192,7 @@ static int func_000C5880(unsigned char *menu, TimeAttack *st)
 }
 
 /* End menu check. */
-static int func_000C5A50(unsigned char *menu, TimeAttack *ta)
+static int timeAttackEndStep(unsigned char *menu, TimeAttack *ta)
 {
     switch (ta->state) {
     case 0xB:
@@ -216,7 +216,7 @@ static int func_000C5A50(unsigned char *menu, TimeAttack *ta)
 }
 
 /* Timer update and check. */
-static int func_000C5B78(unsigned char *menu, TimeAttack *ta, int *state)
+static int timeAttackTimerStep(unsigned char *menu, TimeAttack *ta, int *state)
 {
     int limit;
     int time;
@@ -318,7 +318,7 @@ void timeAttackPauseScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180750)));
     layer = MakeStrHashValue(RO_00180750);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180768)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, func_000C5750, ta), !func_000C5880(thread, ta)) {
+    while (menu->exec(thread, gcGlobalVar.speed, 1, timeAttackPausePad, ta), !timeAttackPauseStep(thread, ta)) {
         menu->draw(thread);
         scrRun();
     }
@@ -395,7 +395,7 @@ void timeAttackEndScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_001807E0)));
     layer = MakeStrHashValue(RO_001807E0);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180740)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, func_000C8810, ta), !func_000C5A50(thread, ta)) {
+    while (menu->exec(thread, gcGlobalVar.speed, 1, func_000C8810, ta), !timeAttackEndStep(thread, ta)) {
         menu->draw(thread);
         scrRun();
     }
@@ -515,7 +515,7 @@ void timeAttackTimeScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180850);
     SpriteMenuGetPartsDefByHash(thread, layer, MakeStrHashValue(RO_00180888))->value = ta->limit * 100.0f;
     SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180850)), 1);
-    while (menu->exec(thread, gcGlobalVar.dt, 1, 0, ta), !func_000C5B78(thread, ta, &state)) {
+    while (menu->exec(thread, gcGlobalVar.dt, 1, 0, ta), !timeAttackTimerStep(thread, ta, &state)) {
         menu->draw(thread);
         scrRun();
     }

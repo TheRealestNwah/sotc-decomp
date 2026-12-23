@@ -27,14 +27,14 @@ extern void setAttainRangeData(void *, void *, float, float, float, float);
 extern void setSCRAttainRange(void *, void *);
 extern void setTmpBasePos(void *, void *);
 
-static void func_00114170(void *obj, void *arg);
-static int func_00114480(void *obj, unsigned int *h);
-static void func_001148B0(void *actor, void *a1, void *a2, char *src);
-static void func_001148F8(void *actor, void *a1, void *a2, char *src);
-static void func_00114A48(void *actor, void *a1, void *a2, char *src);
-static int func_00114A80(void *actor, char *s);
-static inline int func_00114AF8(void *ctx, char *p);
-static unsigned int *func_00114C00(void *ctx, char *p);
+static void selectAttack(void *obj, void *arg);
+static int isAttackModeAllowed(void *obj, unsigned int *h);
+static void attackMotionShifted(void *actor, void *a1, void *a2, char *src);
+static void attackMotionStarted(void *actor, void *a1, void *a2, char *src);
+static void setAttackCooldown(void *actor, void *a1, void *a2, char *src);
+static int isAttackStateAllowed(void *actor, char *s);
+static inline int hasSecondAttack(void *ctx, char *p);
+static unsigned int *getAttackMotion(void *ctx, char *p);
 
 static inline char *dldResolve(unsigned int *h)
 {
@@ -113,7 +113,7 @@ void updateAttackWork(void *obj, void *arg)
         aw->cooldown = r;
     }
     if (aw->active != 0)
-        func_00114AF8(obj, aw->active);
+        hasSecondAttack(obj, aw->active);
     list = aw->list;
     if (list == 0)
         return;
@@ -121,7 +121,7 @@ void updateAttackWork(void *obj, void *arg)
     n = 0;
     while (dldResolve((unsigned int *)(p + 0x24)) != 0) {
         SetCharacterObjMotionShiftCallBackEntry(obj, n++, dldResolve((unsigned int *)(p + 0x3C)),
-                                             func_001148F8, func_001148B0, p);
+                                             attackMotionStarted, attackMotionShifted, p);
         p += 0x54;
     }
     if (equipmentInvisibilityCloak() != 0) {
@@ -137,9 +137,9 @@ void updateAttackWork(void *obj, void *arg)
 
         for (p = list, i = 0, first = -1; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
             if (dldResolve((unsigned int *)(p + 0x20)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
-                func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
+                isAttackModeAllowed(obj, (unsigned int *)(p + 0xC)) != 0 &&
                 CheckPositionInsideOfJudgeVolumeObject(buf, obj, p + 0x20, (void *)lay->worldPos) != 0 &&
-                func_00114A80(obj, p) != 0) {
+                isAttackStateAllowed(obj, p) != 0) {
                 found = i;
                 break;
             }
@@ -149,9 +149,10 @@ void updateAttackWork(void *obj, void *arg)
         if (found == -1) {
             for (p = list, i = 0; dldResolve((unsigned int *)(p + 0x24)) != 0; p += 0x54, i++) {
                 if (dldResolve((unsigned int *)(p + 0x24)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
-                    func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
-                    CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), (void *)lay->worldPos) != 0 &&
-                    func_00114A80(obj, p) != 0) {
+                    isAttackModeAllowed(obj, (unsigned int *)(p + 0xC)) != 0 &&
+                    CheckPositionInsideOfJudgeVolumeObject(buf, obj, getAttackMotion(obj, p),
+                                                           (void *)lay->worldPos) != 0 &&
+                    isAttackStateAllowed(obj, p) != 0) {
                     found = i;
                     break;
                 }
@@ -263,8 +264,8 @@ void updateAttackWork(void *obj, void *arg)
             return;
         e = aw->active;
     }
-    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, e), (void *)lay->worldPos) != 0 &&
-        func_00114A80(obj, aw->active) != 0) {
+    if (CheckPositionInsideOfJudgeVolumeObject(buf, obj, getAttackMotion(obj, e), (void *)lay->worldPos) != 0 &&
+        isAttackStateAllowed(obj, aw->active) != 0) {
         char *e3;
 
         current = aw->active;
@@ -275,7 +276,7 @@ void updateAttackWork(void *obj, void *arg)
                                                     (void *)lay->worldPos, e3 + 0x44, *(int *)(e3 + 0x48));
         }
     } else if (w->moveType == 1) {
-        func_00114170(obj, arg);
+        selectAttack(obj, arg);
     }
 }
 
@@ -308,16 +309,17 @@ void updateAttackWork2(void *obj, void *arg)
     p = aw->list;
     i = 0;
     while (dldResolve((unsigned int *)(p + 0x24)) != 0) {
-        SetCharacterObjMotionShiftCallBackEntry(obj, i, dldResolve((unsigned int *)(p + 0x3C)), 0, func_00114A48, p);
+        SetCharacterObjMotionShiftCallBackEntry(obj, i, dldResolve((unsigned int *)(p + 0x3C)), 0, setAttackCooldown,
+                                                p);
         i++;
         p += 0x54;
     }
     if (0.0f < aw->cooldown)
         return;
-    func_00114170(obj, arg);
+    selectAttack(obj, arg);
 }
 
-static void func_00114170(void *obj, void *arg)
+static void selectAttack(void *obj, void *arg)
 {
     int buf[24];
     ObjLayout *lay = GetLayoutClass(arg);
@@ -329,9 +331,9 @@ static void func_00114170(void *obj, void *arg)
     /* Try entries in order until a volume and its condition both pass. */
     while (dldResolve((unsigned int *)(p + 0x24)) != 0) {
         if (dldResolve((unsigned int *)(p + 0x24)) != 0 && execCondition(obj, p + 0x1C) != 0 &&
-            func_00114480(obj, (unsigned int *)(p + 0xC)) != 0 &&
-            CheckPositionInsideOfJudgeVolumeObject(buf, obj, func_00114C00(obj, p), (void *)lay->worldPos) != 0 &&
-            func_00114A80(obj, p) != 0) {
+            isAttackModeAllowed(obj, (unsigned int *)(p + 0xC)) != 0 &&
+            CheckPositionInsideOfJudgeVolumeObject(buf, obj, getAttackMotion(obj, p), (void *)lay->worldPos) != 0 &&
+            isAttackStateAllowed(obj, p) != 0) {
             a = (int *)dldResolve((unsigned int *)(p + 0x34));
             b = (int *)dldResolve((unsigned int *)(p + 0x38));
             if (a != 0)
@@ -347,7 +349,7 @@ static void func_00114170(void *obj, void *arg)
     }
 }
 
-static int func_00114480(void *obj, unsigned int *h)
+static int isAttackModeAllowed(void *obj, unsigned int *h)
 {
     char *cc = GetCharacterClass(obj);
     unsigned int *list = (unsigned int *)dldResolve(h);
@@ -411,7 +413,7 @@ void setAttackHeadDataFormNowMode(void *actor)
     dst->motionTime = 0.0f;
 }
 
-static void func_001148B0(void *actor, void *a1, void *a2, char *src)
+static void attackMotionShifted(void *actor, void *a1, void *a2, char *src)
 {
     AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     work->motionTime = 0.0f;
@@ -421,7 +423,7 @@ static void func_001148B0(void *actor, void *a1, void *a2, char *src)
     }
 }
 
-static void func_001148F8(void *actor, void *a1, void *a2, char *src)
+static void attackMotionStarted(void *actor, void *a1, void *a2, char *src)
 {
     AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     char *entry = work->active;
@@ -438,7 +440,7 @@ static void func_001148F8(void *actor, void *a1, void *a2, char *src)
         work->list = dldResolve((unsigned int *)(entry + 4));
 }
 
-static void func_00114A48(void *actor, void *a1, void *a2, char *src)
+static void setAttackCooldown(void *actor, void *a1, void *a2, char *src)
 {
     AttackWork *work = (AttackWork *)(getSCRDataCtrlWork(actor)->attack);
     if (src != 0) {
@@ -446,7 +448,7 @@ static void func_00114A48(void *actor, void *a1, void *a2, char *src)
     }
 }
 
-static int func_00114A80(void *actor, char *s)
+static int isAttackStateAllowed(void *actor, char *s)
 {
     char *w = getSCRDataCtrlWork(actor)->perception;
     if (s == 0) {
@@ -463,7 +465,7 @@ static int func_00114A80(void *actor, char *s)
     return 0;
 }
 
-static inline int func_00114AF8(void *ctx, char *p)
+static inline int hasSecondAttack(void *ctx, char *p)
 {
     if (dldResolve((unsigned int *)(p + 0x28)) != 0 && dldResolve((unsigned int *)(p + 0x2C)) != 0 &&
         execCondition(ctx, (unsigned int *)(p + 0x2C)) != 0)
@@ -471,10 +473,10 @@ static inline int func_00114AF8(void *ctx, char *p)
     return 0;
 }
 
-static unsigned int *func_00114C00(void *ctx, char *p)
+static unsigned int *getAttackMotion(void *ctx, char *p)
 {
     unsigned int *h = (unsigned int *)(p + 0x28);
-    if (func_00114AF8(ctx, p) != 0)
+    if (hasSecondAttack(ctx, p) != 0)
         return h;
     return (unsigned int *)(p + 0x24);
 }

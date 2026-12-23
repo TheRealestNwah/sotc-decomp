@@ -4,19 +4,19 @@
 #define MGR B_0019B870
 
 static void func_000B5318(Node *a);
-static void func_000B53E0(char *c, int a1, int a2);
-static void func_000B5548(Mgr *m, char *layout);
-static int func_000B6A58(char *w, List *list, int a2, int a3);
-static int func_000B7220(char *w, List *list, Node *n, int group);
-static void func_000B7318(char *a);
-static void func_000B7360(char *p);
-static void func_000B7388(GroupTable *table, int key);
-static int *func_000B7460(char *p);
-static int func_000B74C0(char *p, int key);
-static int func_000B7500(char *p);
-static int func_000B7540(Table *table);
-static Node *func_000B75B0(Mgr *o, int id);
-static Node *func_000B7600(Mgr *o, int a, int b);
+static void initAnimalPool(char *c, int a1, int a2);
+static void updateAnimalPool(Mgr *m, char *layout);
+static int freeOneNode(char *w, List *list, int a2, int a3);
+static int moveNodeToFree(char *w, List *list, Node *n, int group);
+static void unloadAnimalPool(char *a);
+static void resetNode(char *p);
+static void freeNodeInTable(GroupTable *table, int key);
+static int *getNodeStageName(char *p);
+static int hasNodeWithFlag(char *p, int key);
+static int countLockedNodes(char *p);
+static int countAllLockedNodes(Table *table);
+static Node *findFreeNodeByFlag(Mgr *o, int id);
+static Node *findFreeNodeById(Mgr *o, int a, int b);
 
 /* Per-frame update for the given layout owner; with obj == 0 it shuts the manager down. Clears the tail flags once
    the saved clock is more than a day old, fills both pools and frees nodes when memory is low. */
@@ -31,8 +31,8 @@ void updateSmallManager(void *obj)
     if (obj == 0) {
         if (B_0019B870.f13CC != 0) {
             terminateSmallManager();
-            func_000B53E0(B_0019B870.a, 10, 0);
-            func_000B53E0(B_0019B870.b, 20, 1);
+            initAnimalPool(B_0019B870.a, 10, 0);
+            initAnimalPool(B_0019B870.b, 20, 1);
             B_0019B870.f13CC = 0;
             B_0019B870.f13D0 = 1;
         }
@@ -53,13 +53,13 @@ void updateSmallManager(void *obj)
         _gameWorkSet(9, 0);
         _gameWorkSet(10, 0);
     }
-    func_000B5548(B_0019B870.a, layout);
-    func_000B5548(B_0019B870.b, layout);
+    updateAnimalPool(B_0019B870.a, layout);
+    updateAnimalPool(B_0019B870.b, layout);
     if (iosGetMallocRootPtnRemainSize() < 0x100000) {
-        func_000B7388(B_0019B870.b, 0);
-        func_000B7388(B_0019B870.a, 0);
-        func_000B7388(B_0019B870.b, 1);
-        func_000B7388(B_0019B870.a, 1);
+        freeNodeInTable(B_0019B870.b, 0);
+        freeNodeInTable(B_0019B870.a, 0);
+        freeNodeInTable(B_0019B870.b, 1);
+        freeNodeInTable(B_0019B870.a, 1);
     }
 }
 
@@ -78,7 +78,7 @@ static void func_000B5318(Node *a)
     types[a->data.type].refs--;
     if (types[a->data.type].refs != 0)
         return;
-    stagemanager_unloadstageByStrptr_nowait_norefcount(func_000B7460(a));
+    stagemanager_unloadstageByStrptr_nowait_norefcount(getNodeStageName(a));
 }
 
 /* Once gcc has seen func_000B5318's body it fills a delay slot in the list removal from the fall-through; the two
@@ -86,7 +86,7 @@ static void func_000B5318(Node *a)
 extern void unloadNode(Node *a) __asm__("func_000B5318");
 /* Empties one pool of max nodes. The -1 for the first fill loop is set up between the c + 4 and c + 8 bases, so it
    is declared there; the RO_001800A0 load schedules above the header stores because the read-only static is const. */
-static void func_000B53E0(char *c, int a1, int a2)
+static void initAnimalPool(char *c, int a1, int a2)
 {
     SlotList *list = (SlotList *)(c + 0x244);
     int *b = (int *)(c + 0x238);
@@ -256,7 +256,7 @@ static inline Node *takeFromPool(Mgr *m, List *l)
 
 /* Keeps the ten nearest small-animal spawn points in m->cur, hands their nodes over from the last frame's table,
    trims and refills each point's list, and loads at most one animal per call. */
-static void func_000B5548(Mgr *m, char *layout)
+static void updateAnimalPool(Mgr *m, char *layout)
 {
     char buf[0x40];
     Vec4 pos;
@@ -400,7 +400,7 @@ static void func_000B5548(Mgr *m, char *layout)
 
                         if (cur->count >= 10) {
                             for (jj = 0; jj < cur->count; jj++) {
-                                if (func_000B7500(&cur->rec[jj]) == 0) {
+                                if (countLockedNodes(&cur->rec[jj]) == 0) {
                                     dst = &cur->rec[jj];
                                     break;
                                 }
@@ -419,7 +419,7 @@ static void func_000B5548(Mgr *m, char *layout)
         }
     }
 
-    base = func_000B7540(cur);
+    base = countAllLockedNodes(cur);
     pass = 0;
     do {
         total = base;
@@ -440,7 +440,7 @@ static void func_000B5548(Mgr *m, char *layout)
                     int f = pt->flagBase + f1i;
 
                     if (f < 0x40) {
-                        if (gexsFlagChk(r->id, f) == 0 || func_000B74C0(r, pt->flagBase + f1i) != 0) {
+                        if (gexsFlagChk(r->id, f) == 0 || hasNodeWithFlag(r, pt->flagBase + f1i) != 0) {
                             want += want < pt->max;
                         }
                     }
@@ -496,14 +496,14 @@ static void func_000B5548(Mgr *m, char *layout)
                         do {
                             int f = pt->flagBase + f2i;
 
-                            if (f < 0x40 && gexsFlagChk(r->id, f) == 0 && func_000B74C0(r, pt->flagBase + f2i) == 0) {
+                            if (f < 0x40 && gexsFlagChk(r->id, f) == 0 && hasNodeWithFlag(r, pt->flagBase + f2i) == 0) {
                                 fp = pt->flagBase + f2i;
                                 break;
                             }
                         } while (++f2i < pt->nflags);
                     }
                     if (fp != -1) {
-                        n = func_000B75B0(m, fp);
+                        n = findFreeNodeByFlag(m, fp);
                         if (n != 0) {
                             listRemove(&m->free, n);
                             listAppend(l, n);
@@ -512,7 +512,7 @@ static void func_000B5548(Mgr *m, char *layout)
                         }
                     }
                 } else {
-                    n = func_000B7600(m, r->idx, r->id);
+                    n = findFreeNodeById(m, r->idx, r->id);
                     if (n != 0) {
                         listRemove(&m->free, n);
                         listAppend(l, n);
@@ -532,7 +532,7 @@ static void func_000B5548(Mgr *m, char *layout)
                         n->loaded = 1;
                         if (types[n->data.type].refs == 0) {
                             stagemanager_loadstage_nowait_norefcount(
-                                stagemanager_getStageNumberWithStageDataStrptr(func_000B7460(n)));
+                                stagemanager_getStageNumberWithStageDataStrptr(getNodeStageName(n)));
                         }
                         types[n->data.type].refs++;
                     }
@@ -540,10 +540,10 @@ static void func_000B5548(Mgr *m, char *layout)
                 }
             }
             total += want;
-            total -= func_000B7500(r);
+            total -= countLockedNodes(r);
         }
         if (MGR.f13C8 == 0 && pass == 1 && m->free.head != 0) {
-            MGR.f13C8 = func_000B6A58(m, &m->free, 0, 1);
+            MGR.f13C8 = freeOneNode(m, &m->free, 0, 1);
         }
         pass++;
     } while (pass < 2);
@@ -565,11 +565,11 @@ static void func_000B5548(Mgr *m, char *layout)
                 int fail = 0;
 
                 if (MGR.f13C4 != 0 || p->obj != 0 ||
-                    stagemanager_checkstageAlreadyLoadedByStrptr(func_000B7460(p)) == 0) {
+                    stagemanager_checkstageAlreadyLoadedByStrptr(getNodeStageName(p)) == 0) {
                     continue;
                 }
                 if ((float)iosGetMallocRootPtnRemainSize() > 1258291.2f) {
-                    char *cls = dldResolve(func_000B7460(p));
+                    char *cls = dldResolve(getNodeStageName(p));
                     unsigned int *tbl = (unsigned int *)dldBase((unsigned int *)(cls + 4));
 
                     if (tbl != 0 && dldBase(tbl) != 0) {
@@ -678,14 +678,14 @@ static inline int moveNode(char *w, List *list, Node *n)
     if (n && listRemove(list, n)) {
         unloadNode(n);
         listAppend((List *)(w + 0x244), n);
-        func_000B7360(n);
+        resetNode(n);
         return 1;
     }
     return 0;
 }
 
 /* Frees one node of the list: a loaded one that is not locked, then (a3) any loaded one, then (without a2) the head. */
-static int func_000B6A58(char *w, List *list, int a2, int a3)
+static int freeOneNode(char *w, List *list, int a2, int a3)
 {
     Node *n;
     Node *first;
@@ -754,8 +754,8 @@ void getSmallAnimalSaveTypePos(void (*func)(char *, void *), void *arg)
 void initSmallManager(void)
 {
     char *m = (char *)&B_0019B870;
-    func_000B53E0(m, 10, 0);
-    func_000B53E0(m + 0x9E0, 20, 1);
+    initAnimalPool(m, 10, 0);
+    initAnimalPool(m + 0x9E0, 20, 1);
     *(int *)(m + 0x13CC) = 0;
     *(int *)(m + 0x13D0) = 1;
 }
@@ -763,8 +763,8 @@ void initSmallManager(void)
 /* Unloads every node of both pools. */
 void terminateSmallManager(void)
 {
-    func_000B7318((char *)&B_0019B870);
-    func_000B7318((char *)&B_0019B870 + 0x9E0);
+    unloadAnimalPool((char *)&B_0019B870);
+    unloadAnimalPool((char *)&B_0019B870 + 0x9E0);
 }
 
 /* The node with the given id, in either pool. */
@@ -813,7 +813,7 @@ int deleteRequestSObjNode(int id)
             SGroup *g = &s->grp[j];
             for (p = g->list.head; p != 0; p = p->next) {
                 if (id == p->id) {
-                    func_000B7220(s, &g->list, p, j);
+                    moveNodeToFree(s, &g->list, p, j);
                     return 1;
                 }
             }
@@ -821,7 +821,7 @@ int deleteRequestSObjNode(int id)
     }
     for (p = s->list.head; p != 0; p = p->next) {
         if (id == p->id) {
-            func_000B7220(s, &s->list, p, j);
+            moveNodeToFree(s, &s->list, p, j);
             return 1;
         }
     }
@@ -866,19 +866,19 @@ char *getNearInterestSmallAnimal(void *a, void *b)
 }
 
 /* Moves a node from list to the free list. */
-static int func_000B7220(char *w, List *list, Node *n, int group)
+static int moveNodeToFree(char *w, List *list, Node *n, int group)
 {
     if (n && listRemove(list, n)) {
         unloadNode(n);
         listAppend((List *)(w + 0x244), n);
-        func_000B7360(n);
+        resetNode(n);
         return 1;
     }
     return 0;
 }
 
 /* Unloads a pool's twenty nodes. */
-static void func_000B7318(char *a)
+static void unloadAnimalPool(char *a)
 {
     int i;
     char *p = a + 0x250;
@@ -890,7 +890,7 @@ static void func_000B7318(char *a)
 }
 
 /* Resets a node. */
-static void func_000B7360(char *p)
+static void resetNode(char *p)
 {
     *(int *)(p + 0x0) = 0;
     *(int *)(p + 0x4) = 0;
@@ -903,16 +903,16 @@ static void func_000B7360(char *p)
 }
 
 /* Frees one node, from the extra list first, unless one was already freed this frame. */
-static void func_000B7388(GroupTable *table, int key)
+static void freeNodeInTable(GroupTable *table, int key)
 {
     int i;
 
     if (B_0019B870.f13C8)
         return;
-    if ((B_0019B870.f13C8 = func_000B6A58(table, &table->extra, 1, key)))
+    if ((B_0019B870.f13C8 = freeOneNode(table, &table->extra, 1, key)))
         return;
     for (i = table->count - 1; i >= 0; i--) {
-        if (func_000B6A58(table, &table->groups[i].count, 1, key)) {
+        if (freeOneNode(table, &table->groups[i].count, 1, key)) {
             B_0019B870.f13C8 = 1;
             return;
         }
@@ -920,7 +920,7 @@ static void func_000B7388(GroupTable *table, int key)
 }
 
 /* The stage data name of the node's type (the flagged one if its tail is cut). */
-static int *func_000B7460(char *p)
+static int *getNodeStageName(char *p)
 {
     AnimalType *t = *(AnimalType **)((char *)&SH_SmallAnimalTypeDEFAULT + 0x10);
     if (*(int *)(p + 0x10) != 0)
@@ -929,7 +929,7 @@ static int *func_000B7460(char *p)
 }
 
 /* Whether a node of the record already has this flag. */
-static int func_000B74C0(char *p, int key)
+static int hasNodeWithFlag(char *p, int key)
 {
     char *node = *(char **)(p + 0x14);
     while (node != 0) {
@@ -942,7 +942,7 @@ static int func_000B74C0(char *p, int key)
 }
 
 /* Number of locked nodes in the record. */
-static int func_000B7500(char *p)
+static int countLockedNodes(char *p)
 {
     int n = 0;
     int count = *(int *)(p + 0x10);
@@ -962,7 +962,7 @@ static int func_000B7500(char *p)
 }
 
 /* Number of locked nodes in the whole table. */
-static int func_000B7540(Table *table)
+static int countAllLockedNodes(Table *table)
 {
     int n = 0;
     int i;
@@ -981,7 +981,7 @@ static int func_000B7540(Table *table)
 }
 
 /* The free node that had this flag. */
-static Node *func_000B75B0(Mgr *o, int id)
+static Node *findFreeNodeByFlag(Mgr *o, int id)
 {
     Node *n;
     if (id != -1) {
@@ -992,7 +992,7 @@ static Node *func_000B75B0(Mgr *o, int id)
     return 0;
 }
 /* The free node that had this index and id, preferring a loaded one. */
-static Node *func_000B7600(Mgr *o, int a, int b)
+static Node *findFreeNodeById(Mgr *o, int a, int b)
 {
     Node *n;
     Node *head;

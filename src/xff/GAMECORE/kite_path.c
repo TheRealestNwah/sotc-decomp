@@ -154,7 +154,7 @@ void Kite_InitKitePathWork(KitePathWork *w, void *obj, float x, float y)
     Kite_InitSpecialPathWork(w->special);
 }
 
-static void func_000ACDF0(char *pt, float *area, char *kite)
+static void placePathPoint(char *pt, float *area, char *kite)
 {
     VecQ off;
     VecQ save;
@@ -229,7 +229,7 @@ void KiteSpecial_SetNewPathPoint(float *pt, int unused, char *kite, float *targe
     float dy;
     float h;
 
-    func_000ACDF0((char *)pt, (float *)(kite + 0x1F0), kite);
+    placePathPoint((char *)pt, (float *)(kite + 0x1F0), kite);
     vu0_sub3(d, pt, area->center);
     dy = d[1];
     d[1] = 0;
@@ -263,7 +263,7 @@ void KiteSpecial_SetNewPathPoint(float *pt, int unused, char *kite, float *targe
     }
 }
 
-static PathPt *func_000AD410(Kite *k, int which)
+static PathPt *getPathPt(Kite *k, int which)
 {
     PathWork *pw = &k->pw;
     PathPt *p;
@@ -275,7 +275,7 @@ static PathPt *func_000AD410(Kite *k, int which)
             if (k->kind == 8)
                 KiteSpecial_SetNewPathPoint((float *)&pw->cur, (int)k->special, (char *)k, (float *)k->area);
             else
-                func_000ACDF0((char *)&pw->cur, (float *)k->area, (char *)k);
+                placePathPoint((char *)&pw->cur, (float *)k->area, (char *)k);
         } else if (pw->flag != 0 && pw->next.idx != -1) {
             if (k->kind == 8)
                 KiteSpecial_SetNewPathPoint((float *)&pw->cur, (int)k->special, (char *)k, (float *)&pw->saveCur);
@@ -298,7 +298,7 @@ static PathPt *func_000AD410(Kite *k, int which)
         if (k->kind == 8)
             KiteSpecial_SetNewPathPoint((float *)p, (int)k->special, (char *)k, (float *)&pw->saveNext);
         else
-            func_000ACDF0((char *)p, (float *)k->area, (char *)k);
+            placePathPoint((char *)p, (float *)k->area, (char *)k);
     out:
         return p;
     }
@@ -342,7 +342,7 @@ int Kite_GetPassageWork(int unused, void *owner, int *kite, PassWork *w, int fla
         if (*kite == 6)
             return 0;
         if (flag)
-            v = (PassPt *)func_000AD410((Kite *)kite, 0);
+            v = (PassPt *)getPathPt((Kite *)kite, 0);
         else
             v = (PassPt *)(kite + 0x48);
         if (v)
@@ -361,7 +361,7 @@ int Kite_GetPassageWork(int unused, void *owner, int *kite, PassWork *w, int fla
             b.pt = *(short *)(q + 0x1C);
     } else {
         if (flag)
-            v = (PassPt *)func_000AD410((Kite *)kite, 1);
+            v = (PassPt *)getPathPt((Kite *)kite, 1);
         else
             v = (PassPt *)(kite + 0x50);
         if (v)

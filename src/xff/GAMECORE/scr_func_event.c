@@ -1,6 +1,6 @@
 /* GAMECORE Source group SCRFuncAttackCancelForTwoBoneRay .. SCRFuncSetCreateTempAttain: the script
  * action functions (SCRFunc*), in Original order, with the two static attribute-test callbacks
- * (func_00119338, func_00119378) the ray checks pass to ClipCollisionDirectCallBack.
+ * (isSurfaceAttrEqual, isSurfaceAttrAtLeast) the ray checks pass to ClipCollisionDirectCallBack.
  *
  * Script arguments arrive as a flat list of ints/floats; a Dld handle (unsigned *) resolves through
  * the dld* helpers below. createScrEventDemoManager is declared with its float seventh (same EABI
@@ -109,8 +109,8 @@ extern void *GetCollisionResource(void *);
 extern void ChangeCollisionResourceAttribute(void *, int, int, int, int, int, int);
 extern void setCreateTempAttain(void *work, int enabled);
 
-static int func_00119338(void *surface, unsigned long *mask);
-static int func_00119378(void *collision, AttrRange *range);
+static int isSurfaceAttrEqual(void *surface, unsigned long *mask);
+static int isSurfaceAttrAtLeast(void *collision, AttrRange *range);
 
 /* Dld handle: low 18 bits are a backwards byte offset to the table, bits 18..29 an element index. */
 static inline int *dldBase(unsigned int *h)
@@ -153,7 +153,7 @@ void SCRFuncAttackCancelForTwoBoneRay(void *actor, int a1, int a2, long p0, long
     long param[2] = { p0, p1 };
 
     if (_SCRGetCollisionTwoBoneRay(work, *(int *)(dldResolve(from) + 8), *(int *)(dldResolve(to) + 8), gcGlobalVar + 0x238, actor,
-                                   (void (*)(void))func_00119338, param)) {
+                                   (void (*)(void))isSurfaceAttrEqual, param)) {
         e = dldResolve(h);
         if (e != 0)
             CharaCtrlSetScriptCtrlStatus(actor, *(int *)(e + 4));
@@ -220,7 +220,8 @@ void SCRFuncAttackCancelForOneBoneRay(void *obj, int u1, int u2, long long mask,
     vu0_scale3(L.b0, YUnitVector, -limit);
     vu0_add3(L.b0, L.b0, L.v80);
     L.b0[3] = 1.0f;
-    if (ClipCollisionDirectCallBack(L.buf, L.a0, L.b0, gcGlobalVar + 0x238, 0, 0, 0, func_00119338, &L.held) != 0) {
+    if (ClipCollisionDirectCallBack(L.buf, L.a0, L.b0, gcGlobalVar + 0x238, 0, 0, 0, isSurfaceAttrEqual,
+                                    &L.held) != 0) {
         res = dldResolve(k);
         if (res != 0)
             CharaCtrlSetScriptCtrlStatus(obj, *(int *)(res + 4));
@@ -541,7 +542,8 @@ void SCRFuncCheckColAndSendKey(void *obj, int n, int u, long long mask, long lon
     L.v20 = *passage;
     L.held.x = mask;
     L.held.y = ex;
-    if (ClipCollisionDirectCallBack(L.buf, &L.v10, &L.v20, gcGlobalVar + 0x238, 0, 0, 0, func_00119378, &L.held) != 0) {
+    if (ClipCollisionDirectCallBack(L.buf, &L.v10, &L.v20, gcGlobalVar + 0x238, 0, 0, 0, isSurfaceAttrAtLeast,
+                                    &L.held) != 0) {
         float len;
         char *pa;
         char *pb;
@@ -962,12 +964,12 @@ void SCRFuncSetCreateTempAttain(void *actor, int enabled)
     setCreateTempAttain(getSCRDataCtrlWork(actor), enabled);
 }
 
-static int func_00119338(void *surface, unsigned long *mask)
+static int isSurfaceAttrEqual(void *surface, unsigned long *mask)
 {
     return mask[1] == (*GetCollisionDBAttributeAdr(surface) & mask[0]);
 }
 
-static int func_00119378(void *collision, AttrRange *range)
+static int isSurfaceAttrAtLeast(void *collision, AttrRange *range)
 {
     return (*GetCollisionDBAttributeAdr(collision) & range->mask) >= range->value;
 }

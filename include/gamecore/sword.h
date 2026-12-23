@@ -26,7 +26,7 @@ typedef struct {
 
 typedef unsigned int u_long128 __attribute__((mode(TI)));
 
-/* Collision query for the sword's glow: filled in by T_000C2620. */
+/* Collision query for the sword's glow: filled in by glowQueryCallBack. */
 typedef struct {
     int a;
     int b;

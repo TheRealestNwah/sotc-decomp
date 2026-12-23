@@ -284,19 +284,19 @@ extern void setRayCutPassageWork(int, int, int);
 extern int setRouteLockPathWork(int, int);
 
 int getCalcAttackPassagePoint2(void *out, Tmp *o);
-static void func_000FFB80();
-static int func_000FFE48();
-static int func_00100198();
-static void func_00100A48();
-static void func_00100D78();
-static void func_001010F8();
-static void func_00101B58();
-static void func_00103030();
-static void func_001037C0();
-static void func_00103830();
-static void func_00103860();
-static int func_001038C8();
-static void func_001038E8();
+static void birdSetMotionPose();
+static int birdStepPath();
+static int birdGetPathPoint();
+static void birdClipPathPoint();
+static void birdKeepPathHeight();
+static void birdFlyTowardPoint();
+static void birdUpdateFlight();
+static void birdMove();
+static void birdStartFromCurrentPose();
+static void birdClearCtrl();
+static void birdGetPathOffsetPoint();
+static int birdIsTargetKey();
+static void birdClearAttack();
 
 /* The Original's two FLT_MAX-like constants are 0x7FFFFFFF, which no float literal gives. */
 static const float RO_00181420[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
@@ -409,7 +409,7 @@ void createBirdCtrlWork(void *object, BirdWork *work, ResourceRef *reference, vo
     work->x104 = config->x38.scalar + work->xC8;
     GetMotionRootIntFrame(&work->xF0, work->xC0 + 0x50, GetMotionResourceFrames(work->xC0 + 0x50));
     mulVec3(&work->xF0, GetLayoutClass(object)->scale);
-    func_001037C0(object, work);
+    birdStartFromCurrentPose(object, work);
     vu0_clear(&work->x110);
     vu0_clear(&work->x120);
     work->x130 = 0;
@@ -605,7 +605,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
     vu0_apply(&p->x170, mat, z);
   }
   getTurnAndPitchFromDir(&p->x170, &p->x180, &p->x184);
-  if (!func_001038C8(p))
+  if (!birdIsTargetKey(p))
   {
     p->x158 = (ctrl->x224 * ctrl->x224) * ctrl->x88;
   }
@@ -618,7 +618,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
   getTurnAndPitchFromQuaternion(&ctrl->x240, &p->x148, &p->x14C);
   vu0_axisZ(&e, &p->xD0);
   getTurnAndPitchFromDir(&e, &turn, &pitch);
-  if (!func_001038C8(p))
+  if (!birdIsTargetKey(p))
   {
     p->x154 = (-iosGetSinf(pitch)) * ctrl->x84;
     p->x15C = (ctrl->x80 + p->x154) - p->x158;
@@ -643,12 +643,12 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
       p->x1A0 = f.v.y - hit.y;
     }
   }
-  func_000FFB80(p);
+  birdSetMotionPose(p);
   _initMovePathWork(p, &p->xC0, ctrl->x7C);
   if (_compPassagePos(p))
   {
     ctrl->x10 = *w.target;
-    func_00103830(ctrl);
+    birdClearCtrl(ctrl);
   }
   if ((ctrl->x3C == 1) && ((int)w.x1C->x4 == (int)ctrl->xD0))
   {
@@ -670,7 +670,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
       else
         if (MotRootDyn_NOROOTDYNAMICS_POS_FREE == w.chr->x510)
       {
-        int ok = func_000FFE48(&a, p);
+        int ok = birdStepPath(&a, p);
         int flag = 0;
         float dd;
         float len;
@@ -737,11 +737,11 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           ctrl->x40 = 1;
           if (p->xC8 == 0)
           {
-            func_001010F8(&p->x110, &p->xF0, flag, 1, 0, p);
+            birdFlyTowardPoint(&p->x110, &p->xF0, flag, 1, 0, p);
           }
           else
           {
-            func_001010F8(&p->x110, &p->x100, flag, 1, 0, p);
+            birdFlyTowardPoint(&p->x110, &p->x100, flag, 1, 0, p);
           }
         }
         else
@@ -758,7 +758,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
           {
             d.q = p->xE0.q;
           }
-          func_001010F8(&a, &d, flag, 0, 0, p);
+          birdFlyTowardPoint(&a, &d, flag, 0, 0, p);
         }
       }
     }
@@ -777,7 +777,7 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
       if (((lay->xE0 == 0) && (w.chr->x750 == ctrl->x20)) && (ctrl->x60 != 0))
       {
         setLockPassageWork(lay, 0);
-        func_001038E8(ctrl);
+        birdClearAttack(ctrl);
         forceSetWayFinish(lay);
       }
       else
@@ -801,19 +801,19 @@ int updateBirdCtrlWork(void *th, Ctrl *ctrl, Lay *lay)
         }
         a.v.y = 0.0f;
         vu0_unit3(&a);
-        func_001010F8(&p->x110, &a, 0, 0, 1, p);
+        birdFlyTowardPoint(&p->x110, &a, 0, 0, 1, p);
       }
     }
   }
   if (w.chr->x750 != ctrl->x64)
   {
-    func_00101B58(p, ctrl->x64);
+    birdUpdateFlight(p, ctrl->x64);
     ctrl->x1A8 = 0;
     ctrl->x1AC = 0;
   }
   else
   {
-    func_00103030(p, ctrl->x64);
+    birdMove(p, ctrl->x64);
     ctrl->x1A8 = 1;
   }
   return 1;
@@ -853,7 +853,7 @@ static inline void matApplyA2(float *out, float *m, float *v)
                          : : "r"(v), "r"(m), "r"(o_) : "memory");
 }
 
-static void func_000FFB80(Tmp *o)
+static void birdSetMotionPose(Tmp *o)
 {
     struct {
         Vec t;
@@ -902,7 +902,7 @@ static void func_000FFB80(Tmp *o)
     getTurnAndPitchFromDir(&o->xE0, o->x140, o->x144);
 }
 
-static int func_000FFE48(Vec4 *out, PathMove *p)
+static int birdStepPath(Vec4 *out, PathMove *p)
 {
     Vec4 m[4];
     Vec4 step;
@@ -968,7 +968,7 @@ static inline void vscale(void *out, void *a, float s){
 ""vmulx.xyz vf5, vf5, vf6x
 ""sqc2 vf5, 0x0(%0)
 " : : "r"(out), "r"(a), "f"(s) : "$3", "memory");}
-static int func_00100198(void *out, Tmp *o)
+static int birdGetPathPoint(void *out, Tmp *o)
 {
     Vec dir;
     Vec perp;
@@ -1002,12 +1002,12 @@ static int func_00100198(void *out, Tmp *o)
         NORM_Pt(ap);
         NORM_Pt(&b);
         if (vu0_dot3(ap, &b) < 0.049999998f) {
-            func_00100A48(o, &dir, &perp, &np);
+            birdClipPathPoint(o, &dir, &perp, &np);
         }
         }
         break;
     case 0:
-        func_00100A48(o, &dir, &perp, &np);
+        birdClipPathPoint(o, &dir, &perp, &np);
         break;
     case 1:
         if (chkAttainExecLayout(o->x4, (char *)&w->x160, ((void *)o->obj), ((void *)o->chr)) == 1) {
@@ -1029,7 +1029,7 @@ static int func_00100198(void *out, Tmp *o)
         } else if (vu0_distXZ(pos, *(void **)(((char *)o->obj) + 0x134)) < w->x194
                    || ClipCollisionDirect(hit, *(void **)(((char *)o->obj) + 0x134), pos,
                                           getPathColiGroup(o->x4)) != 0) {
-            func_00100A48(o, &dir, &perp, &np);
+            birdClipPathPoint(o, &dir, &perp, &np);
         } else {
             vscale(&s, &dir, -w->x194);
             s.v.y += w->x198;
@@ -1159,7 +1159,7 @@ int getCalcAttackPassagePoint2(void *out, Tmp *o)
     return 1;
 }
 
-static void func_00100A48(Tmp *o, float *dir, float *v, Vec4 *out)
+static void birdClipPathPoint(Tmp *o, float *dir, float *v, Vec4 *out)
 {
     Vec4 tmp;
     Vec4 rot;
@@ -1176,7 +1176,7 @@ static void func_00100A48(Tmp *o, float *dir, float *v, Vec4 *out)
     if (0.0f <= d) {
         if (c->x194 + c->x19C <= vu0_distXZ(&c->x160, *(void **)(((char *)o->obj) + 0x134)) && 0.8660254f <= d) {
             c->x154 = 2;
-            func_00103860(o, dir, out);
+            birdGetPathOffsetPoint(o, dir, out);
             goto search;
         }
         vu0_scale3(tmp.f, dir, c->x194 + c->x19C);
@@ -1212,7 +1212,7 @@ search:
         setRayCutPassageWork(o->x4, 0, 0);
 }
 
-static void func_00100D78(u_long128 *out, u_long128 *pos, float *dir, Tmp *obj)
+static void birdKeepPathHeight(u_long128 *out, u_long128 *pos, float *dir, Tmp *obj)
 {
     Vec4f d;
     Vec4f ofs;
@@ -1305,7 +1305,7 @@ static inline void slerpTo(float *dst, float *q, float t)
     lerpNorm(dst, q, c, t);
 }
 
-static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int arg4, Tmp *obj)
+static void birdFlyTowardPoint(u_long128 *pos, float *dir, int arg2, int arg3, int arg4, Tmp *obj)
 {
     Vec4f p;
     Vec4f d;
@@ -1342,10 +1342,10 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
             __asm__ __volatile__("" ::: "memory");
             wk->x40 = 1;
         } else {
-            func_00100D78(p, pos, dir, obj);
+            birdKeepPathHeight(p, pos, dir, obj);
         }
     } else if (*(int *)(pw + 0xE0) == 2) {
-        func_00100198(p, obj);
+        birdGetPathPoint(p, obj);
     }
     vu0_sub4(d, p, (char *)&obj->x120);
     len = vu0_length3(d);
@@ -1431,7 +1431,7 @@ static void func_001010F8(u_long128 *pos, float *dir, int arg2, int arg3, int ar
                 if (ok != 0) {
                     if (wk->x34 != 0)
                         SETSTATUS(ScriptCtrlDef_SCRFlapWing);
-                } else if (func_001038C8(obj) != 0) {
+                } else if (birdIsTargetKey(obj) != 0) {
                     SETSTATUS(ScriptCtrlDef_SCRGlide);
                 }
             } else if (wk->x38 != 0) {
@@ -1592,7 +1592,7 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
   return r;
 }
 
-static void func_00101B58(Tmp *p)
+static void birdUpdateFlight(Tmp *p)
 {
   Vec s0;
   Vec s10;
@@ -1887,7 +1887,7 @@ static void func_00101B58(Tmp *p)
         vu0_clear(row);
       }
       ang = 0;
-      if (!func_001038C8(p))
+      if (!birdIsTargetKey(p))
       {
         vu0_axisZ(&s90, &c->x240);
         *(int *)&s90.v.y = 0;
@@ -2025,7 +2025,7 @@ inline static void blend4_Move(Vec *out, Vec *b, Vec *a, float t)
 }
 
 /* Moves the bird for one frame: hovering follows the motion's own root, gliding falls and rolls. */
-static void func_00103030(Tmp *p)
+static void birdMove(Tmp *p)
 {
     Ctrl *c = p->owner;
 
@@ -2190,7 +2190,7 @@ void setHoverAttackBirdCtrlWork(void *arg0, int arg1)
     (*(int *)((char *)(arg0) + 0x3C)) = arg1;
 }
 
-static void func_001037C0(int obj, Ctrl *w)
+static void birdStartFromCurrentPose(int obj, Ctrl *w)
 {
     ObjCharacter *c = GetCharacterClass(obj);
     s128 v = ((Vec4 *)c->worldQuat)->q;
@@ -2202,11 +2202,11 @@ static void func_001037C0(int obj, Ctrl *w)
     w->x30 = 0;
     w->x154 = 0;
     _resetBaseMoveWork(obj, w);
-    func_001038E8(w);
-    func_00103830(w);
+    birdClearAttack(w);
+    birdClearCtrl(w);
 }
 
-static void func_00103830(W *p)
+static void birdClearCtrl(W *p)
 {
     float f = RO_00181440.f[1];
 
@@ -2221,7 +2221,7 @@ static void func_00103830(W *p)
     p->unk50 = f;
 }
 
-static void func_00103860(Tmp *o, float *dir, Vec4 *out)
+static void birdGetPathOffsetPoint(Tmp *o, float *dir, Vec4 *out)
 {
     Ctrl *c = o->owner;
     Vec4 tmp;
@@ -2233,7 +2233,7 @@ static void func_00103860(Tmp *o, float *dir, Vec4 *out)
     ((Vec4 *)&c->x160)->q = out->q;
 }
 
-static int func_001038C8(Obj_Mot *o)
+static int birdIsTargetKey(Obj_Mot *o)
 {
     Target *t = o->target;
     Key *k = o->key;
@@ -2241,7 +2241,7 @@ static int func_001038C8(Obj_Mot *o)
     return k->id == t->id;
 }
 
-static void func_001038E8(Ctrl *p)
+static void birdClearAttack(Ctrl *p)
 {
     *(int *)&p->x224 = 0;
     *(int *)&p->x22C = 0;

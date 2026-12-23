@@ -1,10 +1,11 @@
-/* Small bat AI Source group: AI_GetYRotQuaternionFromVector, the bat's state checks and steps (func_0009BC48 to func_0009E6C0) and nico_SmallBatStart. */
+/* Small bat AI Source group: AI_GetYRotQuaternionFromVector, the bat's state checks and steps (batIsFlockInStep to
+   batSetLayout) and nico_SmallBatStart. */
 
 #include "object_class.h"
 #include "vu0.h"
 #include "gamecore/small_bat.h"
 
-static void func_0009EA40();
+static void batDelete();
 static inline void normalizeXYZ(float *output, const float *input)
 {
     __asm__ __volatile__(".set noreorder\n"
@@ -35,7 +36,7 @@ void AI_GetYRotQuaternionFromVector(float *quaternion, Vec4 *vector)
     else
         SetQuaternionByCosineAxisRotateVWithNoRegularize(quaternion, cosine, &YUnitVectorInv);
 }
-static int func_0009BC48(SmallBat *c)
+static int batIsFlockInStep(SmallBat *c)
 {
     int ok;
     int last;
@@ -101,7 +102,7 @@ static inline int near28(SmallBat *c)
     return vu0_distSq(&c->x040, &c->x4F0) <= r * r;
 }
 
-static int func_0009BDC8(SmallBat *c)
+static int batIsFlockInStepNear(SmallBat *c)
 {
     int ok;
     int last;
@@ -173,7 +174,7 @@ static inline int near30(SmallBat *c)
 }
 
 /* The shared `ret0` label keeps gcc from folding both result tails into sltu/sltiu: the Original branches to separate li 1 / li 0 blocks. */
-static int func_0009BFA0(SmallBat *c)
+static int batIsFlockInStepFar(SmallBat *c)
 {
     int ok;
     int last;
@@ -256,7 +257,7 @@ static inline char *dldResolve(unsigned int *h)
     return 0;
 }
 
-static int func_0009C190(BatStep *s)
+static int batIsSheetMotion(BatStep *s)
 {
     void *thread = isysGetThisSubThread();
     unsigned int *base = (unsigned int *)dldBase(*(unsigned int **)(GetScriptClass(thread) + 0x48));
@@ -309,7 +310,7 @@ static inline int canBatStep(BatStep *s)
     return 0;
 }
 
-static void func_0009C2F0(BatStep *s)
+static void batSelectState(BatStep *s)
 {
     isysGetThisSubThread();
     switch (s->state) {
@@ -334,12 +335,12 @@ static void func_0009C2F0(BatStep *s)
             s->next = 0;
         break;
     case 5:
-        if (func_0009C190(s))
+        if (batIsSheetMotion(s))
             s->next = 6;
         break;
     }
 }
-static void func_0009C4D8(SmallBat *s)
+static void batSelectAction(SmallBat *s)
 {
     int th = (int)isysGetThisSubThread();
     int st;
@@ -386,7 +387,7 @@ static void func_0009C4D8(SmallBat *s)
         }
     }
 }
-static void func_0009C638(SmallBat *o, float *v, float t)
+static void batTurnToDirection(SmallBat *o, float *v, float t)
 {
     float ab[4] __attribute__((aligned(16)));
     float d;
@@ -474,7 +475,7 @@ vadd.xyz vf5, vf5, vf6
 sqc2 vf5, 0x0(%1)" : : "r"(*(Vec4 **)(layout + 0x134)), "r"(t) : "memory");
 }
 
-static void func_0009C820(SmallBat *o, int unused)
+static void batEnterAction(SmallBat *o, int unused)
 {
   unsigned long new_var2;
   Vec4 q;
@@ -524,7 +525,7 @@ static void func_0009C820(SmallBat *o, int unused)
       new_var2 = 0x1F0;
       o->x1B8 = 1.0f;
       new_var = (char *)o + new_var2;
-      func_0009C638(o, &YUnitVector, 1.0f);
+      batTurnToDirection(o, &YUnitVector, 1.0f);
       *((s128 *) (o->x200)) = *((s128 *) (o->x1F0));
       t2 = (Vec4 *) new_var;
       b2 = o->x0A0;
@@ -544,7 +545,7 @@ static void func_0009C820(SmallBat *o, int unused)
 
     case 4:
       o->x1B8 = 1.0f;
-      func_0009C638(o, o->x240, 1.0f);
+      batTurnToDirection(o, o->x240, 1.0f);
       break;
 
     case 5:
@@ -560,7 +561,7 @@ static void func_0009C820(SmallBat *o, int unused)
 
 }
 
-static void func_0009CC50(SmallBat *ai)
+static void batFlyStraight(SmallBat *ai)
 {
     float q[4] __attribute__((aligned(16)));
     ObjLayout *layout;
@@ -578,7 +579,7 @@ static void func_0009CC50(SmallBat *ai)
     AI_UpdateVelocity((float *)(ai->x228), ai->x210.f[2], *(float *)(ai->x020 + 0x10));
     *(int *)&ai->x234 = 0;
 }
-static void func_0009CD78(SmallBat *ai, char *dir)
+static void batFlyWithSpeed(SmallBat *ai, char *dir)
 {
     float q[4] __attribute__((aligned(16)));
     ObjLayout *layout;
@@ -623,7 +624,7 @@ static inline int canStartKite(SmallBat *ai)
     return 0;
 }
 
-static void func_0009CF80(SmallBat *ai)
+static void batCheckPathEvent(SmallBat *ai)
 {
     int event;
     int ok;
@@ -664,7 +665,7 @@ static inline void startEvent(SmallBat *ai)
     Kite_StartEventCheck(ai->x590, ai->x500);
 }
 
-static void func_0009D088(SmallBat *ai)
+static void batSelectPathState(SmallBat *ai)
 {
     switch (ai->x1A8) {
     case 0:
@@ -672,37 +673,37 @@ static void func_0009D088(SmallBat *ai)
         Kite_EndEventCheck(ai->x590);
         break;
     case 1:
-        if (func_0009BC48(ai)) {
+        if (batIsFlockInStep(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
         break;
     case 2:
-        if (func_0009BDC8(ai)) {
+        if (batIsFlockInStepNear(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
         break;
     case 3:
-        if (func_0009BFA0(ai)) {
+        if (batIsFlockInStepFar(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
         break;
     case 4:
-        if (func_0009BC48(ai)) {
+        if (batIsFlockInStep(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
         break;
     case 5:
-        if (func_0009BDC8(ai)) {
+        if (batIsFlockInStepNear(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
         break;
     case 6:
-        if (func_0009BFA0(ai)) {
+        if (batIsFlockInStepFar(ai)) {
             ai->x1AC = 8;
             Kite_EndEventCheck(ai->x590);
         }
@@ -720,7 +721,7 @@ static void func_0009D088(SmallBat *ai)
 /* The 0x270/0x1C0 stores go through a union so gcc keeps them in the
    Original's order around the ZeroVector copy (strict aliasing would
    reorder them otherwise); All1Vector is pinned to $v0. */
-static void func_0009D208(char *c)
+static void batEnterPathState(char *c)
 {
     char *p;
     float f20;
@@ -844,7 +845,7 @@ static inline void vecSubXYZ(float *out, float *a, float *b)
                          : : "r"(out), "r"(a), "r"(bb) : "memory");
 }
 
-static void func_0009D3C8(SmallBat *w)
+static void batUpdatePath(SmallBat *w)
 {
     void *th = isysGetThisSubThread();
     Pass *a, *b;
@@ -866,9 +867,9 @@ static void func_0009D3C8(SmallBat *w)
     if (b->i[4] != -1) {
         w->x490 = 1;
         *(Pass *)(w->x510) = *b;
-        func_0009CF80(w);
-        func_0009D088(w);
-        func_0009D208(w);
+        batCheckPathEvent(w);
+        batSelectPathState(w);
+        batEnterPathState(w);
     switch (w->x1AC) {
     case 4:
     case 5:
@@ -910,7 +911,7 @@ static void func_0009D3C8(SmallBat *w)
         w->x504 = 0;
     }
 }
-static void func_0009D6C8(BatObj *o)
+static void batInitPath(BatObj *o)
 {
     void *kite = o->kite;
     void *th = isysGetThisSubThread();
@@ -927,7 +928,7 @@ static void func_0009D6C8(BatObj *o)
     Kite_SetAnimalID_KitePathWork(kite, 4);
 }
 
-static void func_0009D788(SmallBat *w)
+static void batBindCharacter(SmallBat *w)
 {
     int self = (int)isysGetThisSubThread();
     register int had __asm__("$20");
@@ -963,7 +964,7 @@ static void func_0009D788(SmallBat *w)
             w->x02C = 1;
             w->x494 = 1;
             if (!had)
-                func_0009D6C8(w);
+                batInitPath(w);
             goto tail;
         }
     }
@@ -995,7 +996,7 @@ static inline int near2C(SmallBat *c)
 
 /* In case 3 the copy is pinned to v1 and the empty asm keeps both flag stores
  * ahead of the sq, which fills the branch delay slot as in the Original. */
-static void func_0009DA40(SmallBat *c, char *out0)
+static void batGetPathTarget(SmallBat *c, char *out0)
 {
     register char *out __asm__("$7") = out0;
     float r;
@@ -1145,7 +1146,7 @@ inline static void newTarget(SmallBat *o, char *b)
   *(int *)&o->x1D0 = 0;
   o->x230 = 1;
 }
-static void func_0009DB78(SmallBat *o)
+static void batSense(SmallBat *o)
 {
   Vec4 sp;
   void *th;
@@ -1185,11 +1186,11 @@ static void func_0009DB78(SmallBat *o)
   ((Vec4 *) (o->x180))->f[1] = 0.0f;
   vu0_normalize3((float *) (o->x180), (float *) (o->x180));
   vu0_quatConj((Vec4 *) (o->x1E0), *(Vec4 **)(selfl + 0x13C));
-  func_0009D3C8(o);
+  batUpdatePath(o);
   vu0_add3((Vec4 *) ((char *)&o->x4A0), (Vec4 *) ((char *)&o->x4F0), (Vec4 *) ((char *)&o->x4D0));
   vu0_add3((Vec4 *) (o->x4B0), (Vec4 *) (o->x570), (Vec4 *) ((char *)&o->x4D0));
   vu0_add3((Vec4 *) (o->x4C0), (Vec4 *) (o->x530), (Vec4 *) ((char *)&o->x4D0));
-  func_0009DA40(o, &sp);
+  batGetPathTarget(o, &sp);
   b = o->x0A0;
   AI_GetSmallAnimalAIParam(b, &sp, *(void **)(selfl + 0x134), o->x1E0, o->x170, o->x180);
   if (((o->x230) == 0) || (*(int *)(cc + 0xFF0) != 0))
@@ -1213,7 +1214,7 @@ static void func_0009DB78(SmallBat *o)
 }
 #define DT (gcGlobalVar.dt)
 
-static void func_0009E060(SmallBat *o0)
+static void batMain(SmallBat *o0)
 {
     register SmallBat *o asm("$17") = o0;
     Vec4 q;
@@ -1265,11 +1266,11 @@ static void func_0009E060(SmallBat *o0)
         if (f2)
             AI_UpdateChildPathWork(o->x280);
         }
-        func_0009D788(o);
-        func_0009DB78(o);
-        func_0009C2F0((BatStep *)o);
-        func_0009C4D8(o);
-        func_0009C820(o, 0);
+        batBindCharacter(o);
+        batSense(o);
+        batSelectState((BatStep *)o);
+        batSelectAction(o);
+        batEnterAction(o, 0);
         {
             void *t2 = isysGetThisSubThread();
             int k;
@@ -1302,12 +1303,12 @@ static void func_0009E060(SmallBat *o0)
                 o->x1B4 = 9;
             break;
         case 2:
-            func_0009CC50(o);
+            batFlyStraight(o);
             if (o->x1A4 == 3)
                 o->x1B4 = 9;
             break;
         case 3:
-            func_0009CD78(o, pa0);
+            batFlyWithSpeed(o, pa0);
             if (o->x1A4 == 4)
                 o->x1B4 = 9;
             break;
@@ -1376,7 +1377,7 @@ static void func_0009E060(SmallBat *o0)
     }
 }
 #undef DT
-static void func_0009E6C0(SmallBat *o)
+static void batSetLayout(SmallBat *o)
 {
     void *t = isysGetThisSubThread();
     SObjNode *n = getSObjNode(t);
@@ -1468,12 +1469,12 @@ void nico_SmallBatStart(void)
     *(int *)&w->x278 = 0;
     Kite_InitKitePathWork(w->x280, th, *(float *)(w->x020 + 0x48), *(float *)(w->x020 + 0x4C));
     Kite_SetAnimalID_KitePathWork(w->x280, 4);
-    func_0009E6C0(w);
-    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), func_0009EA40, w);
-    isysJumpSubThread((void (*)(void))func_0009E060, w);
+    batSetLayout(w);
+    SetScriptObjDeleteCallBackFunc(isysGetThisSubThread(), batDelete, w);
+    isysJumpSubThread((void (*)(void))batMain, w);
 }
 
-static void func_0009EA40(void *unused, SmallBat *work)
+static void batDelete(void *unused, SmallBat *work)
 {
     if (work && work->x278)
         iosFree(work->x278);

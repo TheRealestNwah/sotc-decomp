@@ -264,23 +264,23 @@ extern void _SCRStartSpriteMenuAnim(int, int, int, int, int, int);
 
 static void draw_map_log(Menu *menu, int flag, float r, float g, float b, float a);
 static void add_map_log_point(float *pos, int arg1);
-static void func_000CE058(char *menu);
+static void pauseMapSetArea(char *menu);
 static void draw_small_animal_marker(float *v, char *obj);
-static void func_000CE620(char *map);
+static void pauseMapDrawSavePoints(char *map);
 static void draw_player_marker(char *menu);
-static void func_000CEAE0(IconSet *icons, char *cam);
-static void func_000CED18(char *map);
+static void pauseMapUpdateBossIcons(IconSet *icons, char *cam);
+static void pauseMapDrawBossNumbers(char *map);
 static void draw_map_contents(void *unused, void *arg, char *menu);
-static void func_000CF140(void *menu, int unused, char *w);
+static void pauseMapInit(void *menu, int unused, char *w);
 static void update_map_scroll(void *menu, int unused, char *w);
-static int func_000CF8E8(void *menu, void *unused, PauseWork *w);
+static int pauseMapStep(void *menu, void *unused, PauseWork *w);
 static void run_pause_map(int *menu);
-static void func_000CFFA0(void *menu, float alpha);
-static void func_000D0490(void *menu);
-static void func_000D05F8(int menu);
-static void func_000D0878(int arg0, void *arg1, Obj2 *arg2, int arg3);
-static void func_000D0A78(int arg0, void *arg1, Obj2 *arg2, int *state);
-static void func_000D0CC0(int *menu, PauseParam *prm);
+static void pauseMapDrawBossIcons(void *menu, float alpha);
+static void pauseMapUpdateSprites(void *menu);
+static void pauseMapDrawParts(int menu);
+static void pauseMapDraw(int arg0, void *arg1, Obj2 *arg2, int arg3);
+static void pauseMapFadeIn(int arg0, void *arg1, Obj2 *arg2, int *state);
+static void pauseMapThread(int *menu, PauseParam *prm);
 static void map_log_thread(void);
 
 #define W(type, o) (*(type *)(menu + (o)))
@@ -620,7 +620,7 @@ static void add_map_log_point(float *pos, int arg1)
     D_0017B390 = cur;
 }
 
-static void func_000CE058(char *menu)
+static void pauseMapSetArea(char *menu)
 {
     char *lay;
     unsigned int n;
@@ -704,7 +704,7 @@ static void draw_small_animal_marker(float *v, char *obj)
     drawMarker(data, pos.f[0], pos.f[2], scale, obj, tex);
 }
 
-static void func_000CE620(char *map)
+static void pauseMapDrawSavePoints(char *map)
 {
     int *sh = DldSysUndefSymbol != SH_SavePointDEFAULT ? SH_SavePointDEFAULT : 0;
     char *list = (char *)sh[4];
@@ -791,7 +791,7 @@ static void draw_player_marker(char *menu)
         drawArrow(menu, W(int, 0x68), pri, x, y, ang);
 }
 
-static void func_000CEAE0(IconSet *icons, char *cam)
+static void pauseMapUpdateBossIcons(IconSet *icons, char *cam)
 {
     int *sh = DldSysUndefSymbol != (int)SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     BossStatus *bosses = (BossStatus *)sh[4];
@@ -835,7 +835,7 @@ static void func_000CEAE0(IconSet *icons, char *cam)
 }
 }
 
-static void func_000CED18(char *map)
+static void pauseMapDrawBossNumbers(char *map)
 {
     int *sh = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
     int count = sh[3];
@@ -885,12 +885,12 @@ static void func_000CED18(char *map)
 
 static void draw_map_contents(void *unused, void *arg, char *menu)
 {
-    func_000CEAE0(arg, menu);
-    func_000CE620(menu);
-    func_000CED18(menu);
+    pauseMapUpdateBossIcons(arg, menu);
+    pauseMapDrawSavePoints(menu);
+    pauseMapDrawBossNumbers(menu);
     if (getGameClearCnt() > 0) {
         if (_omakeSelectFlagChk(0x1A))
-            func_000CE058(menu);
+            pauseMapSetArea(menu);
         if (_omakeSelectFlagChk(0x1B))
             getSmallAnimalSaveTypePos(draw_small_animal_marker, menu);
     }
@@ -903,7 +903,7 @@ static void draw_map_contents(void *unused, void *arg, char *menu)
     W(float, 0x5C) = texAnimationOne(W(int, 0x68), W(float, 0x5C), gcGlobalVar.frameTime);
 }
 
-static void func_000CF140(void *menu, int unused, char *w)
+static void pauseMapInit(void *menu, int unused, char *w)
 {
     char *layer;
     float s, sx, sy;
@@ -1022,7 +1022,7 @@ static void update_map_scroll(void *menu, int unused, char *w)
     WK(float, 0x18) = s;
 }
 
-static int func_000CF8E8(void *menu, void *unused, PauseWork *w)
+static int pauseMapStep(void *menu, void *unused, PauseWork *w)
 {
     int ret = 0;
     int pad = SpriteMenuGetPadEvent();
@@ -1106,7 +1106,7 @@ static void run_pause_map(int *menu)
     while (gcGlobalVar.time - start < t + 0.1f) {
         update_map_scroll(menu, (int)cls, (char *)&w);
         (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
-        func_000CF140(menu, (int)cls, (char *)&w);
+        pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         feedbackBlur2((t + 0.1f - (gcGlobalVar.time - start)) * 64.0f / (t + 0.1f), 1.0f, 0.0f);
         scrRun();
@@ -1114,18 +1114,18 @@ static void run_pause_map(int *menu)
     SetLayoutDisplayFlag(0);
     for (;;) {
         update_map_scroll(menu, (int)cls, (char *)&w);
-        if (func_000CF8E8(menu, cls, &w) != 0)
+        if (pauseMapStep(menu, cls, &w) != 0)
             break;
         (*(DrawFn *)(cls + 0x28))(menu, w.button10 != 0, 0, 0, gcGlobalVar.frameTime);
-        func_000CF140(menu, (int)cls, (char *)&w);
+        pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         scrRun();
     }
     SetLayoutDisplayFlag(1);
     update_map_scroll(menu, (int)cls, (char *)&w);
-    func_000CF8E8(menu, cls, &w);
+    pauseMapStep(menu, cls, &w);
     (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
-    func_000CF140(menu, (int)cls, (char *)&w);
+    pauseMapInit(menu, (int)cls, (char *)&w);
     draw_map_contents(menu, cls, (char *)&w);
     feedbackBlur2(0x40, 1.0f, 0.0f);
     scrRun();
@@ -1135,9 +1135,9 @@ static void run_pause_map(int *menu)
     request_end_pause_rise_game_camera(gcam, cam);
     while (SpriteMenuIsFadeCheckSelectLayer(menu) != 0) {
         update_map_scroll(menu, (int)cls, (char *)&w);
-        func_000CF8E8(menu, cls, &w);
+        pauseMapStep(menu, cls, &w);
         (*(DrawFn *)(cls + 0x28))(menu, 0, 0, 0, gcGlobalVar.frameTime);
-        func_000CF140(menu, (int)cls, (char *)&w);
+        pauseMapInit(menu, (int)cls, (char *)&w);
         draw_map_contents(menu, cls, (char *)&w);
         feedbackBlur2(0x40, 1.0f, 0.0f);
         scrRun();
@@ -1152,7 +1152,7 @@ static void run_pause_map(int *menu)
         scriptIntrSignal(ScrIntrDef_MENU_CONTINUE);
 }
 
-static void func_000CFFA0(void *menu, float alpha)
+static void pauseMapDrawBossIcons(void *menu, float alpha)
 {
     int icon = texSearchMopByName(RO_00180C58);
     int *bs = DldSysUndefSymbol != SH_BossStatusDEFAULT ? SH_BossStatusDEFAULT : 0;
@@ -1225,7 +1225,7 @@ static void func_000CFFA0(void *menu, float alpha)
     }
 }
 
-static void func_000D0490(void *menu)
+static void pauseMapUpdateSprites(void *menu)
 {
     char *layer;
 
@@ -1243,7 +1243,7 @@ static void func_000D0490(void *menu)
     spriteSetTextureCoordinateST(&B_0019FCA0, 0.0f, 0.0f, 16.0f, 16.0f);
 }
 
-static void func_000D05F8(int menu)
+static void pauseMapDrawParts(int menu)
 {
     char *layer;
     char *def;
@@ -1277,20 +1277,20 @@ static void func_000D05F8(int menu)
     }
 }
 
-static void func_000D0878(int arg0, void *arg1, Obj2 *arg2, int arg3)
+static void pauseMapDraw(int arg0, void *arg1, Obj2 *arg2, int arg3)
 {
     float t;
     float zero = 0.0f;
     float fade;
     int n;
 
-    ((void (*)(void))func_000D0490)();
+    ((void (*)(void))pauseMapUpdateSprites)();
     (*(void (**)(int, int, int, int, float))((char *)arg1 + 0x28))(arg0, 0, 0, 0, gcGlobalVar.frameTime);
-    ((void (*)(int, void *, void *))func_000D05F8)(arg0, arg1, arg2);
+    ((void (*)(int, void *, void *))pauseMapDrawParts)(arg0, arg1, arg2);
     iosDlPushLayer(0x1A);
     t = (1.1f - D_0017B3A8) * 10.0f;
     if (t > zero) {
-        ((void (*)(int, void *, void *, float))func_000CFFA0)(arg0, arg1, arg2, t);
+        ((void (*)(int, void *, void *, float))pauseMapDrawBossIcons)(arg0, arg1, arg2, t);
     }
     iosDlPopLayer();
     D_0017B3A8 += D_0017B3A8 * arg2->f20 * 30.0f * gcGlobalVar.frameTime;
@@ -1307,7 +1307,7 @@ static void func_000D0878(int arg0, void *arg1, Obj2 *arg2, int arg3)
     scrRun();
 }
 
-static void func_000D0A78(int arg0, void *arg1, Obj2 *arg2, int *state)
+static void pauseMapFadeIn(int arg0, void *arg1, Obj2 *arg2, int *state)
 {
     void *cm = get_main_cameraman();
     void *cam = get_game_camera(cm);
@@ -1315,14 +1315,14 @@ static void func_000D0A78(int arg0, void *arg1, Obj2 *arg2, int *state)
     float t;
 
     while (*state != 2) {
-        func_000D0878(arg0, arg1, arg2, 1);
+        pauseMapDraw(arg0, arg1, arg2, 1);
     }
     if (gStatSaveDataGameFlagChk(0x1B)) {
         t = 1.0f;
         start = gcGlobalVar.time;
         fadeOut(0, t, 0);
         while (gcGlobalVar.time - start < t) {
-            func_000D0878(arg0, arg1, arg2, 1);
+            pauseMapDraw(arg0, arg1, arg2, 1);
         }
         setNowLoadingMessageDisplayFlag(1);
         SetLayoutDisplayFlag(1);
@@ -1333,18 +1333,18 @@ static void func_000D0A78(int arg0, void *arg1, Obj2 *arg2, int *state)
     t = get_begin_interp_finish_time_camera_pause_rise();
     start = gcGlobalVar.time;
     while (gcGlobalVar.time - start < t * 0.5f) {
-        func_000D0878(arg0, arg1, arg2, 1);
+        pauseMapDraw(arg0, arg1, arg2, 1);
     }
     SetLayoutDisplayFlag(1);
     SpriteMenuSetDispFlagAll((void *)arg0, 0);
     request_end_pause_rise_game_camera(cam, cm);
     while (SpriteMenuIsFadeCheckAllLayer(arg0) || !is_end_pause_rise_game_camera(cam, cm)) {
-        func_000D0878(arg0, arg1, arg2, 1);
+        pauseMapDraw(arg0, arg1, arg2, 1);
         feedbackBlur2(0x50, 1.1f, 0.0f);
     }
 }
 
-static void func_000D0CC0(int *menu, PauseParam *prm)
+static void pauseMapThread(int *menu, PauseParam *prm)
 {
     SpriteMenuClass *cls;
     PauseCtx ctx;
@@ -1371,15 +1371,15 @@ static void func_000D0CC0(int *menu, PauseParam *prm)
     SpriteMenuSetDispFlag(menu, 0, 1);
     while (SpriteMenuGetLayerStatus(menu, 0) != 3) {
         setFlags(menu);
-        ((void (*)(void *, void *, void *))func_000D0490)(menu, cls, &ctx);
+        ((void (*)(void *, void *, void *))pauseMapUpdateSprites)(menu, cls, &ctx);
         cls->draw(menu, 0, 0, 0, gcGlobalVar.frameTime);
-        ((void (*)(int, void *, void *))func_000D05F8)((int)menu, cls, &ctx);
+        ((void (*)(int, void *, void *))pauseMapDrawParts)((int)menu, cls, &ctx);
         scrRun();
     }
     SetLayoutDisplayFlag(0);
     while (*prm->b != 0) {
         setFlags(menu);
-        func_000D0878((int)menu, cls, (Obj2 *)&ctx, 0);
+        pauseMapDraw((int)menu, cls, (Obj2 *)&ctx, 0);
     }
     ctx.unk20 = 0.001f;
     ctx.unk24 = 1.003f;
@@ -1388,11 +1388,11 @@ static void func_000D0CC0(int *menu, PauseParam *prm)
         SetLayoutDisplayFlag(1);
         SpriteMenuSetDispFlagAll(menu, 0);
         while (SpriteMenuIsFadeCheckAllLayer((int)menu) != 0) {
-            func_000D0878((int)menu, cls, (Obj2 *)&ctx, 0);
+            pauseMapDraw((int)menu, cls, (Obj2 *)&ctx, 0);
         }
     } else {
         SpriteMenuSetLayerPriorityAllLayer(menu, 2);
-        func_000D0A78((int)menu, cls, (Obj2 *)&ctx, prm->mode);
+        pauseMapFadeIn((int)menu, cls, (Obj2 *)&ctx, prm->mode);
     }
 }
 
@@ -1505,7 +1505,7 @@ void mapScript(void *a)
         run_pause_map(t);
         PauseSeamlessStageManager(0);
     } else {
-        func_000D0CC0(t, (PauseParam *)&p);
+        pauseMapThread(t, (PauseParam *)&p);
     }
     ScrSpriteParamEnd(&p, 1);
 }

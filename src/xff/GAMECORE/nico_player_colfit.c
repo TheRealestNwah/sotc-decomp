@@ -1,6 +1,6 @@
 /* Player collision fitting for the shoulder, hands, legs and feet: probes collision around the
  * motion nodes, stores the target in B_0018B7B0..B_0018B7F0 and turns the arm or leg chain toward
- * it through func_00091CE0, which leaves its angle in B_0018B800 and B_0018B804. */
+ * it through calcColfitTurn, which leaves its angle in B_0018B800 and B_0018B804. */
 
 #include "object_class.h"
 #include "vu0.h"
@@ -173,7 +173,7 @@ void player_setGripHangPointGeometry(void *actor, char *work)
     setGripGeometry(GetCharacterClass(actor), work + 0xB0);
 }
 
-static float func_00091CE0(char *o, s128 *tgt, char *unused, char *a, char *b, int flip)
+static float calcColfitTurn(char *o, s128 *tgt, char *unused, char *a, char *b, int flip)
 {
     Vec4 d __attribute__((aligned(16)));
     float *new_var;
@@ -257,7 +257,15 @@ void nico_player_colfit_SetLower(char *c)
     }
 }
 
-/* Includes the split tail func_00092920. Shoulder edge fit: while the geometry pointer is an edge (type 4) and the root dynamics allow it, offsets the pointer position along the class quaternion axes and tries charrootdyn_detectCharClimbableWall; on a hit it clamps the hit parameter to [0, 1], otherwise it clips the edge parameter against the planes through both edge vertices, intersects the edge with the target plane and the class plane, and pushes the result off any collision found by ClipCollisionFinderCallBack. The object-space offset of B_0018B7C0 (x and w zeroed) is added and func_00091CE0 stores B_0018B800, setting B_0018B804. The detect call goes through a function type with the cc + 0xE20 argument last: EABI still passes it in $t1, and this order puts it in the jal delay slot like the Original. The hit clamp passes p through an opaque asm so w is reloaded through a1, and the zeroed x/w go through one float local, stored w first. */
+/* Includes the split tail func_00092920. Shoulder edge fit: while the geometry pointer is an edge (type 4) and the
+   root dynamics allow it, offsets the pointer position along the class quaternion axes and tries
+   charrootdyn_detectCharClimbableWall; on a hit it clamps the hit parameter to [0, 1], otherwise it clips the edge
+   parameter against the planes through both edge vertices, intersects the edge with the target plane and the class
+   plane, and pushes the result off any collision found by ClipCollisionFinderCallBack. The object-space offset of
+   B_0018B7C0 (x and w zeroed) is added and calcColfitTurn stores B_0018B800, setting B_0018B804. The detect call
+   goes through a function type with the cc + 0xE20 argument last: EABI still passes it in $t1, and this order puts
+   it in the jal delay slot like the Original. The hit clamp passes p through an opaque asm so w is reloaded through
+   a1, and the zeroed x/w go through one float local, stored w first. */
 void nico_player_edgecolfit_Shoulder(int *obj)
 {
     Vec4f pos;
@@ -352,7 +360,7 @@ void nico_player_edgecolfit_Shoulder(int *obj)
                 { float z = 0.0f; res.v.w = z; res.v.x = z; }
                 vu0_apply(&res.v, (char *)obj + 0x30, &res.v);
                 vu0_add3(&pos, &pos, &res.v);
-                B_0018B800 = func_00091CE0((char *)obj, (s128 *)&pos, B_0018B7B0, B_0018B7F0, B_0018B7E0, 0);
+                B_0018B800 = calcColfitTurn((char *)obj, (s128 *)&pos, B_0018B7B0, B_0018B7F0, B_0018B7E0, 0);
                 B_0018B804 = 1;
             }
         }
@@ -485,7 +493,7 @@ void nico_player_colfit_Shoulder(void *o)
     int r = func_00092958(&v, o, B_0018B7B0);
     B_0018B804 = r;
     if (r != 0)
-        B_0018B800 = func_00091CE0(o, &v, B_0018B7B0, B_0018B7F0, B_0018B7E0, 0);
+        B_0018B800 = calcColfitTurn(o, &v, B_0018B7B0, B_0018B7F0, B_0018B7E0, 0);
 }
 
 void nico_player_pendulum_HandEffector(int *p)
@@ -515,7 +523,7 @@ void nico_player_pendulum_Shoulder(void *object)
     if (B_0018B804 != 0) {
         GetGeometryPointerPosition(&sampled, GetLayoutClass(actor)->parentPoint);
         position = sampled;
-        B_0018B800 = func_00091CE0(object, &position, B_0018B7B0,
+        B_0018B800 = calcColfitTurn(object, &position, B_0018B7B0,
                                  B_0018B7F0, B_0018B7E0, 0);
     }
 }
@@ -550,5 +558,5 @@ void nico_player_pendulum_Leg(void *object)
         (int *)(character->finder), character_ikcolattrfilter, 0);
     B_0018B804 = found;
     if (found != 0)
-        B_0018B800 = func_00091CE0(object, &hit.position.q, B_0018B7B0, B_0018B7F0, B_0018B7E0, 1);
+        B_0018B800 = calcColfitTurn(object, &hit.position.q, B_0018B7B0, B_0018B7F0, B_0018B7E0, 1);
 }

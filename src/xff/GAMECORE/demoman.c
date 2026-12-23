@@ -11,16 +11,16 @@ extern void SkipCutDemoCameraOrient(void *);
 extern char SH_StageDataDEFAULT[];
 extern int sheetMgrUnloadSegmentIndex();
 
-static int func_000D4768(int a, int b, int c, int d);
+static int unloadDemoStageThread(int a, int b, int c, int d);
 
 void demoManEnd(void *o)
 {
     char *w = *(char **)(GetScriptLayoutClass(o) + 0x2D8);
 
     if (*(int *)(w + 0x20) > 0)
-        createScriptObj(func_000D4768, *(int *)(w + 0x20), rootPtn, 0x1000, 0, 1, 0, 0);
+        createScriptObj(unloadDemoStageThread, *(int *)(w + 0x20), rootPtn, 0x1000, 0, 1, 0, 0);
     if (*(int *)(w + 0x2C) > 0)
-        createScriptObj(func_000D4768, *(int *)(w + 0x2C), rootPtn, 0x1000, 0, 1, 0, 0);
+        createScriptObj(unloadDemoStageThread, *(int *)(w + 0x2C), rootPtn, 0x1000, 0, 1, 0, 0);
     *(int *)(w + 0x10) = 1;
     CancelCaptionSubThreadAll();
     SetDisplayModelNearClippingSwitch(1);
@@ -75,7 +75,7 @@ int ForwardTime__DemoMan(void *actor, float fparg0)
     return 1;
 }
 
-static int func_000D4768(int a, int b, int c, int d)
+static int unloadDemoStageThread(int a, int b, int c, int d)
 {
     return sheetMgrUnloadSegmentIndex((int)SH_StageDataDEFAULT, a, 0, d);
 }

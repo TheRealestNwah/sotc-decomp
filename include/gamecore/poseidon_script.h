@@ -11,12 +11,12 @@ typedef unsigned int u_long128 __attribute__((mode(TI)));
 
 typedef union { u_long128 q; Vec4_SCRFuncPoseidonParallelTrans f; } VecQ;
 
-typedef float Vec4_func_00094340[4] __attribute__((aligned(16)));
+typedef float Vec4_poseidonShootAt[4] __attribute__((aligned(16)));
 
 typedef union {
     u_long128 q;
-    Vec4_func_00094340 f;
-} VecQ_func_00094340;
+    Vec4_poseidonShootAt f;
+} VecQ_poseidonShootAt;
 
 float SCRGetPlayerTiredParam(void *actor);
 void nico_poseidonStart(void);

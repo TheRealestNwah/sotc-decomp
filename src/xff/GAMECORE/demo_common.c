@@ -63,8 +63,8 @@ extern void ischedStop(void);
 extern void ischedRestart(void);
 extern void DelayThread(int);
 
-static float func_000D3D60(char *p, int *count);
-static void func_000D3F00(Work *w, void *arg);
+static float getDemoTotalFrames(char *p, int *count);
+static void loadDemoStage(Work *w, void *arg);
 
 static inline int dldCount(unsigned int *h)
 {
@@ -107,7 +107,7 @@ static inline char *resourceData(unsigned int *reference)
     return 0;
 }
 
-static float func_000D3D60(char *p, int *count)
+static float getDemoTotalFrames(char *p, int *count)
 {
     float total = 0.0f;
     int n = dldCount((unsigned int *)(p + 4));
@@ -123,7 +123,7 @@ static float func_000D3D60(char *p, int *count)
     return total * (1.0f / 30.0f);
 }
 
-static void func_000D3F00(Work *w, void *arg)
+static void loadDemoStage(Work *w, void *arg)
 {
     int st;
     int no;
@@ -137,7 +137,7 @@ static void func_000D3F00(Work *w, void *arg)
         scrRun();
     w->stageNo = no;
     w->data = DldGetPtr((unsigned int *)(w->stage + 8));
-    f = func_000D3D60(w->data, w->unk50);
+    f = getDemoTotalFrames(w->data, w->unk50);
     w->unk24 = 0;
     w->unk28 = f;
     w->unk40 = f;
@@ -161,7 +161,7 @@ void demo_common(void)
     memset(w, 0, 0x54);
     while (w->ready1 == 0)
         scrRun();
-    ((void (*)(int *, int))func_000D3F00)((int *)w, s2);
+    ((void (*)(int *, int))loadDemoStage)((int *)w, s2);
     w->go = 1;
     while (w->ready3 == 0)
         scrRun();
@@ -187,7 +187,7 @@ void demo_common(void)
             break;
         case 1:
             if ((unsigned)(sp.i[0] + 0xFFFF2151) < 2) {
-                float v = func_000D3D60(resourceData((unsigned int *)(w->res + 8)), &sp.i[1]);
+                float v = getDemoTotalFrames(resourceData((unsigned int *)(w->res + 8)), &sp.i[1]);
                 w->next = v;
                 w->sum += sp.i[1];
                 w->acc = w->acc + v;

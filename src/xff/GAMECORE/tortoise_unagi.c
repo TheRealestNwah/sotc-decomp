@@ -14,16 +14,16 @@ extern int *isysGroupForNext(int *, int);
 extern void isysGroupForExit(int, int);
 extern void isysRequestDeleteObj(void *);
 
-static void func_000C9DA0(int obj, int unused, int node);
-static void func_000CA9F0(KameWork *w);
-static void func_000CB3A8(void *obj, char *out);
-static int T_000CB4D0(void *surface);
-static void func_000CB608(void);
-static void func_000CB658(UnagiAIWork *o);
+static void kameFireShot(int obj, int unused, int node);
+static void kameMain(KameWork *w);
+static void checkPillarHit(void *obj, char *out);
+static int kameShotColJudge(void *surface);
+static void kameShotEndShiftCallBack(void);
+static void unagiMain(UnagiAIWork *o);
 static int func_000CBF88(void *actor, int select, unsigned int *h);
-static void func_000CC4C0(void *chr);
-static int func_000CC7C0(void *surface);
-static void func_000CC7F8(void);
+static void unagiCheckPartsLife(void *chr);
+static int unagiRealColJudge(void *surface);
+static void unagiDelete(void);
 
 void nico_tortoiseBossStart(void)
 {
@@ -54,7 +54,7 @@ void nico_tortoiseBossStart(void)
     w->x41DC = 0;
     w->x41E0 = 0;
     SetScriptObjDeleteCallBackFunc(th, D_000CAA50, 0);
-    isysJumpSubThread((void (*)(void))func_000CA9F0, w);
+    isysJumpSubThread((void (*)(void))kameMain, w);
 }
 
 static inline void dirNormalize(void *out, void *a, void *b)
@@ -76,7 +76,7 @@ static inline void dirNormalize(void *out, void *a, void *b)
                          : : "r"(out), "r"(a), "r"(b));
 }
 
-static void func_000C9DA0(int obj, int unused, int node)
+static void kameFireShot(int obj, int unused, int node)
 {
     union { Vec4 v; s128 q; } pos;
     Vec4 m[4];
@@ -319,7 +319,7 @@ int SCRConditionKameBattleAreaEscape(void *a, int b, int c, int d, int e, int f,
     return 0;
 }
 
-static void func_000CA9F0(KameWork *w)
+static void kameMain(KameWork *w)
 {
     isysGetThisSubThread();
 
@@ -372,7 +372,7 @@ void SCRFuncTortoiseGeyserDamagedMain(void *a, int b, int c, int d, int e, int *
     int *t = off != 0 ? *(int **)((char *)h - off) : 0;
     int *g = (t != 0 && t != (int *)DldSysUndefSymbol) ? (int *)t[4] : 0;
     ai->x41B0 = 0;
-    GetScriptAnimationSubObjectWithTypeFiltering(g[2], 2, func_000CB3A8, ai);
+    GetScriptAnimationSubObjectWithTypeFiltering(g[2], 2, checkPillarHit, ai);
 }
 
 int SCRConditionTortoiseGeyserDamaged(void *actor)
@@ -451,7 +451,7 @@ void SCRFallRockDelete(void *character)
 
 void SCRFallRockSub(void *character)
 {
-    RequestCharacterMotionShiftFunc(character, (void (*)(void *))func_000CB608);
+    RequestCharacterMotionShiftFunc(character, (void (*)(void *))kameShotEndShiftCallBack);
 }
 
 void SCRSetCrackAnimTimer(void)
@@ -627,7 +627,7 @@ void SCRFuncKameNextAtkTimeMain(void *actor) {
     }
 }
 
-static void func_000CB3A8(void *obj, char *out)
+static void checkPillarHit(void *obj, char *out)
 {
     char buf[0x50];
     union { Vec4 v; u128 q; } u;
@@ -642,13 +642,13 @@ static void func_000CB3A8(void *obj, char *out)
     u.q = *(u128 *)l->worldPos;
     u.v.y += 50.0f;
     if (ClipCollisionDirectCallBackOneObj(buf, (void *)l->worldPos, &u,
-                                          *(void **)(GetCharacterClass(th) + 0x5B4), 0, 0, T_000CB4D0, 0)) {
+                                          *(void **)(GetCharacterClass(th) + 0x5B4), 0, 0, kameShotColJudge, 0)) {
         *(long *)(out + 0x41B8) = nico_GetGeometryPointerAttr(buf);
         *(int *)(out + 0x41B0) = 1;
     }
 }
 
-static int T_000CB4D0(void *surface)
+static int kameShotColJudge(void *surface)
 {
     return (*GetCollisionDBAttributeAdr(surface) & 0x3F0) == 0x160;
 }
@@ -657,7 +657,7 @@ static void T_000CB500(int obj)
 {
     KameWork *w = GetSCRCharaAIWorkPtr();
 
-    func_000C9DA0(obj, *(int *)(w->x408C + 0x134), SkelFocusDef_BOSS_HEAD);
+    kameFireShot(obj, *(int *)(w->x408C + 0x134), SkelFocusDef_BOSS_HEAD);
 }
 
 static void T_000CB538(int obj)
@@ -682,7 +682,7 @@ static int T_000CB5B8(void *obj)
         isysRequestDeleteObj(obj);
 }
 
-static void func_000CB608(void)
+static void kameShotEndShiftCallBack(void)
 {
     void *obj = SCRGetFirstObj(gcGlobalVar + 0x2B8);
     KameWork *work;
@@ -695,7 +695,7 @@ static void func_000CB608(void)
     }
 }
 
-static void func_000CB658(UnagiAIWork *o)
+static void unagiMain(UnagiAIWork *o)
 {
   U pos;
   U c;
@@ -808,7 +808,7 @@ __asm__ volatile("sqrt.s %0, %0" : "+f"(ratio));
       int g = nico_GetCharacterAttackedGPAttr(thr, 0x3F0);
       if (((g == 0x10) || (g == 0x30)) || (g == 0x40))
       {
-        func_000CC4C0((void *)thr);
+        unagiCheckPartsLife((void *)thr);
       }
     }
     ((int)isysGetThisSubThread());
@@ -842,7 +842,7 @@ void nico_unagiBossStart(void)
     setRotColCheckWormCtrlWork(w, 1);
     setObstacleWormCtrlWork(w, 1);
     setTypeWormCtrlWork(w, 2);
-    setRealColJudgeFunc(s3 + 0x10, (void *)func_000CC7C0);
+    setRealColJudgeFunc(s3 + 0x10, (void *)unagiRealColJudge);
     getWormIKWork(s2);
     *(int *)(s3 + 0x5ACC) = 0;
     *(int *)(s3 + 0x5A8C) = 0;
@@ -882,7 +882,7 @@ void nico_unagiBossStart(void)
     bootTexAlphaAnim((void *)s2, D_0017B2E8, 1.0f, 0.0f);
     bootTexAlphaAnim((void *)s2, D_0017B300, 1.0f, 0.0f);
     scrRun();
-    func_000CC4C0((void *)s2);
+    unagiCheckPartsLife((void *)s2);
     objs = (int *)(s3 + 0x5AA4);
     for (i = 0; i < 3; i++) {
         req[0] = (int)ZeroPoint;
@@ -903,8 +903,8 @@ void nico_unagiBossStart(void)
         objs[i] = loadObj((char *)GameObject_EEL_DISCHARGE, req, rootPtn, gcGlobalVar + 0x280, 0, 4);
         setDischargeParam(objs[i], (void *)((ObjLayout *)GetLayoutClass((void *)s2))->worldPos, 0.0f, 0.0f);
     }
-    SetScriptObjDeleteCallBackFunc((void *)s2, (void (*)(void))func_000CC7F8, 0);
-    isysJumpSubThread((void (*)(void))func_000CB658, s3);
+    SetScriptObjDeleteCallBackFunc((void *)s2, (void (*)(void))unagiDelete, 0);
+    isysJumpSubThread((void (*)(void))unagiMain, s3);
 }
 
 void SCRFuncUnagiThunder(void *obj, float limit)
@@ -1047,7 +1047,7 @@ static int func_000CBF88(void *actor, int select, unsigned int *h)
     return 1;
 }
 
-static void func_000CC4C0(void *chr)
+static void unagiCheckPartsLife(void *chr)
 {
     UnagiAIWork *w = GetSCRCharaAIWorkPtr(chr);
     float r;
@@ -1096,12 +1096,12 @@ void nico_eelAllTexEnd(void)
     bootTexAlphaAnim(th, D_0017B300, 0.0f, -0.05f);
 }
 
-static int func_000CC7C0(void *surface)
+static int unagiRealColJudge(void *surface)
 {
     return (*GetCollisionDBAttributeAdr(surface) & 0x7C000000) != 0x30000000;
 }
 
-static void func_000CC7F8(void)
+static void unagiDelete(void)
 {
     int *obj = (int *)(GetSCRCharaAIWorkPtr() + 0x5AA4);
     int i;

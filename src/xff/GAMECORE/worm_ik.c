@@ -246,7 +246,7 @@ static inline void springBounce(Spring *s, float y, float k, float g)
 /* Samples a worm's trail, a ring of 32 nodes, ofs behind its head: walks back from the current node to
  * the segment that contains the distance, writes the position on the cubic Hermite curve between its
  * ends and the blended, normalised direction, and returns 1, or 0 past the end of the trail. */
-static int func_00128510(Vec4 *pos, Vec4 *dir, Trail *t, Vec4 *from, float ofs)
+static int sampleTrail(Vec4 *pos, Vec4 *dir, Trail *t, Vec4 *from, float ofs)
 {
     int idx = t->idx;
     int cur = t->cur;
@@ -289,7 +289,7 @@ static int func_00128510(Vec4 *pos, Vec4 *dir, Trail *t, Vec4 *from, float ofs)
 }
 
 /* Recomputes each trail node's tangent from its two neighbours. */
-static void func_001287F8(Trail *w)
+static void calcTrailTangents(Trail *w)
 {
     V4 a;
     V4 b;
@@ -316,7 +316,7 @@ static void func_001287F8(Trail *w)
 }
 
 /* Records the head's pose in the trail, adding a node once it has moved far enough. */
-static void func_001289B8(Trail *w, u_long128 *pos, u_long128 *dir)
+static void recordTrail(Trail *w, u_long128 *pos, u_long128 *dir)
 {
     int i;
     float d;
@@ -341,7 +341,7 @@ static void func_001289B8(Trail *w, u_long128 *pos, u_long128 *dir)
     }
     *(u_long128 *)&w->node[w->idx].pos = *pos;
     *(u_long128 *)&w->node[w->idx].dir = *dir;
-    func_001287F8(w);
+    calcTrailTangents(w);
     w->cur = 1;
 }
 
@@ -412,7 +412,7 @@ void initWormIKWork(int obj, float k)
 }
 
 /* Points a joint from a towards b, keeping the bone's length, and limits its turn. */
-static void func_00128D00(void *out, WormCtrl *n, void *a, void *b, void *q, void *v, void *opt, float deg)
+static void turnWormJoint(void *out, WormCtrl *n, void *a, void *b, void *q, void *v, void *opt, float deg)
 {
     V4 d;
     V4 t;
@@ -554,7 +554,7 @@ void nico_restartWormGenealogicalNodeFromOtherIK(WormCtrl *ctrl)
 
 /* The float goes third here, which sets up the arguments in the Original's order. */
 typedef int (*TrailSample)(void *, void *, float, void *, void *);
-/* func_00128D00 with its turn limit first, for the same reason. */
+/* turnWormJoint with its turn limit first, for the same reason. */
 typedef void (*NodeFallback)(float, void *, void *, void *, void *, void *, void *, void *);
 
 /* A following joint of a worm: placed on the head's trail, else moved by its own dynamics. */
@@ -574,15 +574,15 @@ void nico_calcWormGenealogicalNodeNextBase(WormCtrl *ctrl)
         src = (char *)((ix << 6) + (int)*(char **)(b10 + 8)) + 0x10;
         len = vu0_length3b(src);
         lay = GetLayoutClass(s2);
-        if (((TrailSample)func_00128510)(sp, sp + 0x10, len * lay->scale[2], wk + 0x12A0, wk +
+        if (((TrailSample)sampleTrail)(sp, sp + 0x10, len * lay->scale[2], wk + 0x12A0, wk +
                 D_0017B8C8 * 0x50 + 0x10)) {
-            ((NodeFallback)func_00128D00)(180.0f, (wk + D_0017B8C8 * 0x50) + 0x10, ctrl, (wk +
+            ((NodeFallback)turnWormJoint)(180.0f, (wk + D_0017B8C8 * 0x50) + 0x10, ctrl, (wk +
                     D_0017B8C8 * 0x50) - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, sp, sp + 0x10);
         } else {
             { register char *e __asm__("$9") = wk + D_0017B8C8 * 0x50;
-            ((NodeFallback)func_00128D00)(*(float *)(e + 0x40), e + 0x10, ctrl, e - 0x40,
+            ((NodeFallback)turnWormJoint)(*(float *)(e + 0x40), e + 0x10, ctrl, e - 0x40,
                           (char *)&((char (*)[0x40])*(char **)(m + 8))[*(int *)(m + 0x14)] + 0x30,
                           wk + D_0017B8C8 * 0x10 + 0xA10, e + 0x60, 0); }
         }
@@ -614,7 +614,7 @@ void nico_calcWormGenealogicalNodeHead(WormCtrl *arg)
     if (w->unk1298 != 0) {
         __asm__ __volatile__("" : : "r"(scratch));
         nico_calcWormGenealogicalNodeHeadBase(arg);
-        func_001289B8(&w->trail, &w->node[1].position, &B_001A5B50);
+        recordTrail(&w->trail, &w->node[1].position, &B_001A5B50);
     } else {
         D_0017B8C8 = 0;
         w->node[0].position.q = *(s128 *)((char *)arg->mtx + arg->idx * 0x40 + 0x30);
@@ -691,7 +691,7 @@ void nico_calcWormGenealogicalNodeTailBase(WormCtrl *ctrl)
 }
 
 /* A joint falling under its own dynamics: gravity, water surface, collision and bouncing. */
-static void func_00129E10(void *node, WormCtrl *arg, int id, WormWork *w, WormNode *e, char *fp, int flag)
+static void dropWormJoint(void *node, WormCtrl *arg, int id, WormWork *w, WormNode *e, char *fp, int flag)
 {
     V4 p10;
     V4 p20;
@@ -859,7 +859,7 @@ void nico_calcWormGenealogicalNodeDownHead(WormCtrl *ctrl)
         pa3 = wk; pt0 = wk;
         *(s128 *)((char *)wk + D_0017B8C8 * 0x50 + 0x10) = *(s128 *)((char *)((*(int *)(m + 0x14) << 6) + *(int *)(m + 8)) +
                 0x30);
-        func_00129E10(e + 0x70, (WormCtrl *)pa1, pa2, pa3, (WormNode *)pt0, cc, 1);
+        dropWormJoint(e + 0x70, (WormCtrl *)pa1, pa2, pa3, (WormNode *)pt0, cc, 1);
         }
         idx = D_0017B8C8;
         e = (char *)(idx * 0x50 + (int)wk);
@@ -897,9 +897,9 @@ void nico_calcWormGenealogicalNodeDownNext(WormCtrl *arg)
     cls = GetCharacterClass(obj);
     p = &((WormNode *)w)[D_0017B8C8 + 1].velocity;
     if (w->unk129A == 0) {
-        func_00129E10(p, arg, obj, w, (WormNode *)w, cls, 0);
+        dropWormJoint(p, arg, obj, w, (WormNode *)w, cls, 0);
         n = (WormNode *)(char *)w + D_0017B8C8;
-        func_00128D00(&n->position, arg, &n[-1].position, (char *)arg->mtx + arg->idx * 64 + 0x30,
+        turnWormJoint(&n->position, arg, &n[-1].position, (char *)arg->mtx + arg->idx * 64 + 0x30,
                       (s128 *)&w->attainVector + D_0017B8C8, &n[1].position, 0, n->parameter);
         vu0_quatMul((float *)((s128 *)(w->rot) + D_0017B8C8), (float *)((s128 *)&w->attainVector + D_0017B8C8), (float *)(arg->rot + arg->idx));
         vu0_normalize4((s128 *)(w->rot) + D_0017B8C8);

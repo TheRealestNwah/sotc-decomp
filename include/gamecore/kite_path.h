@@ -46,7 +46,7 @@ typedef struct {
     char special[1];
 } KitePathWork;
 
-/* func_000AD410 */
+/* getPathPt */
 
 typedef struct {
     long long a;

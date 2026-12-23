@@ -246,14 +246,14 @@ extern const char RO_00180A98[]; /* "TITLE_LOAD" */
 extern const char RO_00180AA8[]; /* "TITLE_LOAD2" */
 
 void ReplayPauseScriptBegin(void);
-static void func_000C8B68(void);
-static void func_000C8BE0(void);
-static void func_000C8C58(void);
-static void func_000C8CD8(unsigned char *menu, int *st, int flags, int id);
-static void func_000C8DE0(unsigned char *menu, int *st, int flags, int id);
-static void func_000C8EC0(unsigned char *menu, int *st, int flags, int id);
-static void func_000C8FB0(unsigned char *menu, int *state, int flags, int id);
-static void func_000C9C30(int ok);
+static void openReplayRetryMenu(void);
+static void openReplayEndMenu(void);
+static void openReplayOverAlert(void);
+static void replayInMenuPad(unsigned char *menu, int *st, int flags, int id);
+static void replayRetryPad(unsigned char *menu, int *st, int flags, int id);
+static void replayEndPad(unsigned char *menu, int *st, int flags, int id);
+static void replayOverAlertPad(unsigned char *menu, int *state, int flags, int id);
+static void titleLoadResult(int ok);
 
 static inline int *getItemMenu(void)
 {
@@ -343,7 +343,7 @@ void SelectOmakeItem(unsigned char *menu, int id)
 }
 
 /* Replay pause menu callback. */
-static void func_000C6DC8(unsigned char *menu, Replay *ctx, int event, int id)
+static void replayPausePad(unsigned char *menu, Replay *ctx, int event, int id)
 {
     const char *name;
 
@@ -386,7 +386,7 @@ static void func_000C6DC8(unsigned char *menu, Replay *ctx, int event, int id)
 
 /* Replay pause menu check; jump table at 0x180A20, cases written out (5-8 and 10-12 fall to the common tail). State
    9 is forced when the pad menu button (0x800) is pressed outside state 14. */
-static int func_000C7080(unsigned char *menu, Replay *ctx)
+static int replayPauseStep(unsigned char *menu, Replay *ctx)
 {
     const char *layerName = g_strReplayPauseLayerDef[ctx->layerIdx];
 
@@ -406,12 +406,12 @@ static int func_000C7080(unsigned char *menu, Replay *ctx)
         return 1;
     case 3:
         SpriteMenuSetDispFlag(menu, SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(layerName)), 0);
-        func_000C8B68();
+        openReplayRetryMenu();
         return 1;
     case 4:
         SpriteMenuSetDispFlag(menu, SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(layerName)), 0);
         ctx->unk18 = 0;
-        func_000C8BE0();
+        openReplayEndMenu();
         return 1;
     case 14:
         SpriteMenuSetDispFlag(menu, SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(RO_00180918)), 1);
@@ -453,7 +453,7 @@ static int func_000C7080(unsigned char *menu, Replay *ctx)
 }
 
 /* Replay end menu check. */
-static int func_000C72E0(unsigned char *menu, Replay *rp)
+static int replayEndStep(unsigned char *menu, Replay *rp)
 {
     switch (rp->state) {
     case 0xB:
@@ -465,7 +465,7 @@ static int func_000C72E0(unsigned char *menu, Replay *rp)
         return 1;
     case 0xA:
         SpriteMenuSetDispFlag(menu, SpriteMenuGetLayerNoByHash(menu, MakeStrHashValue(RO_001809F8)), 0);
-        func_000C8C58();
+        openReplayOverAlert();
         return 1;
     default:
         if (rp->flags & 0x10) {
@@ -512,7 +512,7 @@ void ReplayInScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180950);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8CD8, rp);
+        menu->exec(thread, gcGlobalVar.speed, 1, replayInMenuPad, rp);
         if (ReplayInCheck(thread, rp)) {
             break;
         }
@@ -542,8 +542,8 @@ void ReplayPauseScript(SpriteParam *parameters)
     layer = MakeStrHashValue(name);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_001809A0)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C6DC8, rp);
-        if (func_000C7080(thread, rp)) {
+        menu->exec(thread, gcGlobalVar.speed, 1, replayPausePad, rp);
+        if (replayPauseStep(thread, rp)) {
             break;
         }
         menu->draw(thread);
@@ -596,7 +596,7 @@ void ReplayRetryScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_001809E8);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8DE0, rp);
+        menu->exec(thread, gcGlobalVar.speed, 1, replayRetryPad, rp);
         if (ReplayRetryCheck(thread, rp)) {
             break;
         }
@@ -625,7 +625,7 @@ void ReplayEndScript(SpriteParam *parameters)
     SpriteMenuSetLayer(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_001809F8)));
     layer = MakeStrHashValue(RO_001809F8);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_00180970)));
-    while (menu->exec(thread, gcGlobalVar.speed, 1, func_000C8EC0, rp), !func_000C72E0(thread, rp)) {
+    while (menu->exec(thread, gcGlobalVar.speed, 1, replayEndPad, rp), !replayEndStep(thread, rp)) {
         menu->draw(thread);
         scrRun();
     }
@@ -688,7 +688,7 @@ static inline int ReplayOverAlertCheck(unsigned char *thread, Replay *rp)
     case 4:
         SpriteMenuSetDispFlag(thread, SpriteMenuGetLayerNoByHash(thread, MakeStrHashValue(RO_00180A08)), 0);
         rp->unk18 = 0;
-        func_000C8BE0();
+        openReplayEndMenu();
         return 1;
     }
     if (rp->flags & 0x40) {
@@ -716,7 +716,7 @@ void ReplayOverAlertScript(SpriteParam *parameters)
     layer = MakeStrHashValue(RO_00180A08);
     SpriteMenuSetSelectMenuId(thread, SpriteMenuGetMenuIdByHash(thread, layer, MakeStrHashValue(RO_001809B8)));
     while (1) {
-        menu->exec(thread, gcGlobalVar.speed, 1, func_000C8FB0, rp);
+        menu->exec(thread, gcGlobalVar.speed, 1, replayOverAlertPad, rp);
         if (ReplayOverAlertCheck(thread, rp)) {
             break;
         }
@@ -1026,7 +1026,7 @@ void CheckSelectDisp(unsigned char *menu)
 }
 
 /* Opens the replay retry menu. */
-static void func_000C8B68(void)
+static void openReplayRetryMenu(void)
 {
     int *pending = &D_0017B260;
 
@@ -1039,7 +1039,7 @@ static void func_000C8B68(void)
 }
 
 /* Opens the replay end menu. */
-static void func_000C8BE0(void)
+static void openReplayEndMenu(void)
 {
     int *pending = &D_0017B264;
 
@@ -1052,7 +1052,7 @@ static void func_000C8BE0(void)
 }
 
 /* Opens the replay over alert. */
-static void func_000C8C58(void)
+static void openReplayOverAlert(void)
 {
     int *pending = &D_0017B26C;
 
@@ -1066,7 +1066,7 @@ static void func_000C8C58(void)
 }
 
 /* Replay in menu callback. */
-static void func_000C8CD8(unsigned char *menu, int *st, int flags, int id)
+static void replayInMenuPad(unsigned char *menu, int *st, int flags, int id)
 {
     if (flags & 1) {
         if (id == SpriteMenuGetMenuIdByHash(menu, MakeStrHashValue(RO_00180950), MakeStrHashValue(RO_00180960)))
@@ -1080,7 +1080,7 @@ static void func_000C8CD8(unsigned char *menu, int *st, int flags, int id)
 }
 
 /* Replay retry menu callback. */
-static void func_000C8DE0(unsigned char *menu, int *st, int flags, int id)
+static void replayRetryPad(unsigned char *menu, int *st, int flags, int id)
 {
     if (flags & 1) {
         if (id == SpriteMenuGetMenuIdByHash(menu, MakeStrHashValue(RO_001809E8), MakeStrHashValue(RO_00180960)))
@@ -1093,7 +1093,7 @@ static void func_000C8DE0(unsigned char *menu, int *st, int flags, int id)
 }
 
 /* Replay end menu callback. */
-static void func_000C8EC0(unsigned char *menu, int *st, int flags, int id)
+static void replayEndPad(unsigned char *menu, int *st, int flags, int id)
 {
     if (flags & 1) {
         if (id == SpriteMenuGetMenuIdByHash(menu, MakeStrHashValue(RO_001809F8), MakeStrHashValue(RO_00180960))) {
@@ -1113,7 +1113,7 @@ static void func_000C8EC0(unsigned char *menu, int *st, int flags, int id)
 }
 
 /* Replay over alert callback. */
-static void func_000C8FB0(unsigned char *menu, int *state, int flags, int id)
+static void replayOverAlertPad(unsigned char *menu, int *state, int flags, int id)
 {
     if (flags & 1) {
         if (id == SpriteMenuGetMenuIdByHash(menu, MakeStrHashValue(RO_00180A08), MakeStrHashValue(RO_001809B8))) {
@@ -1125,7 +1125,7 @@ static void func_000C8FB0(unsigned char *menu, int *state, int flags, int id)
 }
 
 /* Title demo end, also its delete callback. */
-static void func_000C9078(void *o, int *work)
+static void titleDemoFinish(void *o, int *work)
 {
     int r = opflowChkLoadStart();
     char *p;
@@ -1226,7 +1226,7 @@ void demo_title(void)
     isysAddGroupWithLinkParam((int)s0, s5[0], 0, 0);
     s5[1] = _SCRStartLwsDemoOrient(s5[0], SDemoStationedMotOriData_TITLEDEMO_LWS + 4, (void *)GetLayoutClass(s4)->worldPos, s4);
     demoManStart(*(int *)(GameObject_DEMO_TITLE_STARTER + 8), s5[0]);
-    SetScriptObjDeleteCallBackFunc(s4, (void *)func_000C9078, (int)s5);
+    SetScriptObjDeleteCallBackFunc(s4, (void *)titleDemoFinish, (int)s5);
     p = 1;
     _SCRStartSpriteMenuAnim(ScriptSpriteMenuObjDef_SPRITE_TITLE, s4, 0, 0, &p, 0);
     B_0019CF44 = 0;
@@ -1245,7 +1245,7 @@ void demo_title(void)
         scrRun();
     }
 end:
-    func_000C9078((void *)s4, s5);
+    titleDemoFinish((void *)s4, s5);
     p = 0;
     SetScriptObjDeleteCallBackFunc(s4, 0, 0);
 }
@@ -1254,7 +1254,7 @@ end:
 #define SET_RGBAQ(r, g, b, a, q) ((unsigned long)(r) | ((unsigned long)(g) << 8) | ((unsigned long)(b) << 16) | ((unsigned long)(a) << 24) | ((unsigned long)(q) << 32))
 
 /* Darkens the top of the screen under the title menu. */
-static void func_000C95C0(float alpha)
+static void drawTitleMenuShade(float alpha)
 {
     int a = alpha * 64.0f;
     int x = -getDrawScreenWidth() / 2;
@@ -1337,7 +1337,7 @@ void titlemenu(SpriteParam *parameters)
             menu->exec(thread, gcGlobalVar.speed, flags, 0, 0);
         }
         if (D_0017B27C == 0) {
-            func_000C95C0(menu->layers[layer].fade);
+            drawTitleMenuShade(menu->layers[layer].fade);
             menu->draw(thread);
         }
         scrRun();
@@ -1345,7 +1345,7 @@ void titlemenu(SpriteParam *parameters)
     SpriteMenuSetDispFlagAll(thread, 0);
     while (SpriteMenuIsFadeCheckAllLayer(thread)) {
         menu->exec(thread, gcGlobalVar.speed, 0, 0, 0);
-        func_000C95C0(menu->layers[layer].fade);
+        drawTitleMenuShade(menu->layers[layer].fade);
         menu->draw(thread);
         scrRun();
     }
@@ -1372,7 +1372,7 @@ void title_loadfile(void)
 {
     checkPointChangeHorse = spriteMenuObjPadChangeHorse();
     D_0017B278 = 1;
-    bootMemoryCardLoadScriptNoBlock(func_000C9C30, opflowCompareOptionData);
+    bootMemoryCardLoadScriptNoBlock(titleLoadResult, opflowCompareOptionData);
 }
 
 void title_options(void *m)
@@ -1386,7 +1386,7 @@ void title_options(void *m)
     r = 0;
     OptionMenuStart(&done, &r);
     while (done == 0) {
-        func_000C95C0(s->layers[SpriteMenuGetSelectLayer(m)].fade);
+        drawTitleMenuShade(s->layers[SpriteMenuGetSelectLayer(m)].fade);
         s->draw(m);
         scrRun();
     }
@@ -1394,7 +1394,7 @@ void title_options(void *m)
 }
 
 /* Memory card load result. */
-static void func_000C9C30(int ok)
+static void titleLoadResult(int ok)
 {
     if (ok != 0) {
         D_0017B27C = 1;

@@ -84,7 +84,7 @@ typedef struct {
     int f4C;
     int f50;
     int sobj;
-} DemoSlot_func_00120978;
+} DemoSlot_demoPlayThread;
 typedef struct {
     char pad0[0x178];
     float timer;
@@ -202,7 +202,7 @@ typedef struct {
     int attr;
     int eyeCamera;
     char pad50[8];
-} DemoSlot_func_001212C8;
+} DemoSlot_demoThreadDelete;
 extern int flushScriptObjImmediate();
 typedef struct {
     char pad0[0x18];
@@ -210,9 +210,9 @@ typedef struct {
     int stopped;
 } BgmWork;
 
-static int func_001205B0(void *surface);
-static void func_001212C8(int obj);
-static void func_00121390(int a0, int a1, int a2, int a3, BgmWork *work);
+static int demoGroundJudge(void *surface);
+static void demoThreadDelete(int obj);
+static void demoBgmFinish(int a0, int a1, int a2, int a3, BgmWork *work);
 
 int SCRConditionAtkChackThreeRaySector(void *obj, float a, float b, float c)
 {
@@ -246,7 +246,7 @@ int SCRConditionAtkChackThreeRaySector(void *obj, float a, float b, float c)
             vu0_scale3(&L.vA0, &L.v80, fa);
             vu0_add3(&L.v90, &L.v90, &L.vA0);
         }
-        if (ClipCollisionDirectCallBack(L.buf, &L.v70, &L.v90, gcGlobalVar + 0x238, 0, 0, 0, func_001205B0, 0) != 0)
+        if (ClipCollisionDirectCallBack(L.buf, &L.v70, &L.v90, gcGlobalVar + 0x238, 0, 0, 0, demoGroundJudge, 0) != 0)
             return 0;
     }
     return 1;
@@ -286,18 +286,18 @@ int SCRConditionAtkChackThreeRayParallel(void *obj, float a, float b, float c)
         vu0_scale3(&L.vB0, &L.v80, fa);
         pa = &L.vA0;
         vu0_add3(&L.vA0, &L.v90, &L.vB0);
-        if (ClipCollisionDirectCallBack(L.buf, &L.v90, pa, gcGlobalVar + 0x238, 0, 0, 0, func_001205B0, 0) != 0)
+        if (ClipCollisionDirectCallBack(L.buf, &L.v90, pa, gcGlobalVar + 0x238, 0, 0, 0, demoGroundJudge, 0) != 0)
             return 0;
     }
     return 1;
 }
 
-static int func_001205B0(void *surface)
+static int demoGroundJudge(void *surface)
 {
     return (*GetCollisionDBAttributeAdr(surface) & 0xF80000000) == 0x600000000;
 }
 
-static void func_001205F0(int obj)
+static void demoStartThread(int obj)
 {
     unsigned int *h = *(unsigned int**)&getSCRDataCtrlWork()->demo;
     char *e;
@@ -339,7 +339,7 @@ static void func_001205F0(int obj)
     gameflowSetPauseEnable(1);
 }
 
-static void T_00120848(DemoSlot *s)
+static void demoLoadThread(DemoSlot *s)
 {
     int st[2];
     char *sh = SH_StageDataDEFAULT;
@@ -364,7 +364,7 @@ static void T_00120848(DemoSlot *s)
     s->done = 0;
 }
 
-static void func_00120978(DemoSlot_func_00120978 *s)
+static void demoPlayThread(DemoSlot_demoPlayThread *s)
 {
     int skip = 0;
     int bgmFade = 0;
@@ -381,7 +381,7 @@ static void func_00120978(DemoSlot_func_00120978 *s)
             int m = s->p9 & 2;
             bgmFade = m == 0;
         }
-        while ((s->bgm = bgmStandby(s->p3, 0, func_00121390, s)) == 0)
+        while ((s->bgm = bgmStandby(s->p3, 0, demoBgmFinish, s)) == 0)
             scrRun();
         bgmPlay(s->bgm, 100.0f);
     } else {
@@ -390,7 +390,7 @@ static void func_00120978(DemoSlot_func_00120978 *s)
     if (s->p8 != 0) {
         s->f3C = 0;
         s->f40 = 0;
-        s->sobj = gcCreateScriptObj(T_00120848, s, &rootPtn, 0x1000, 0, 0xA, RO_001816E0);
+        s->sobj = gcCreateScriptObj(demoLoadThread, s, &rootPtn, 0x1000, 0, 0xA, RO_001816E0);
         while (s->f3C == 0)
             scrRun();
     }
@@ -477,7 +477,7 @@ static void func_00120978(DemoSlot_func_00120978 *s)
 
 void *createScrDemoManager(void *parent)
 {
-    return _gcCreateChildScriptObj(func_001205F0, parent, ((char *)&rootPtn), 0x4000, 0, 4, RO_001816C8, parent);
+    return _gcCreateChildScriptObj(demoStartThread, parent, ((char *)&rootPtn), 0x4000, 0, 4, RO_001816C8, parent);
 }
 
 void setScrDemoMangerFinishCallback(int arg0, int arg1)
@@ -518,9 +518,9 @@ void createScrEventDemoManager(int p0, int p1, int p2, int p3, int p4, int flag,
         return;
     slot = getSlot(p0, p1, p2, p3, p4, flag, p6, p7, fp, p8, p9);
     if (slot) {
-        slot->obj = _gcCreateChildScriptObj(func_00120978, slot, &rootPtn, 0x4000, 0, 4,
+        slot->obj = _gcCreateChildScriptObj(demoPlayThread, slot, &rootPtn, 0x4000, 0, 4,
                                             RO_001816F8, getNowExecEventScriptObj());
-        isysSetObjImmediateDeleteFunc(slot->obj, func_001212C8);
+        isysSetObjImmediateDeleteFunc(slot->obj, demoThreadDelete);
     }
 }
 
@@ -529,9 +529,9 @@ void scrDemoInit(void)
     memset(((char *)&B_001A5A78), 0, 0xB0);
 }
 
-static void func_001212C8(int obj)
+static void demoThreadDelete(int obj)
 {
-    DemoSlot_func_001212C8 *slot = ((DemoSlot_func_001212C8 *)&B_001A5A78);
+    DemoSlot_demoThreadDelete *slot = ((DemoSlot_demoThreadDelete *)&B_001A5A78);
     int i;
 
     for (i = 0; i < 2; i++, slot++) {
@@ -552,7 +552,7 @@ static void func_001212C8(int obj)
     }
 }
 
-static void func_00121390(int a0, int a1, int a2, int a3, BgmWork *work)
+static void demoBgmFinish(int a0, int a1, int a2, int a3, BgmWork *work)
 {
     if (work->bgm != 0) {
         bgmStop(work->bgm, 0, 100.0f);
