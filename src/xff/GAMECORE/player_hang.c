@@ -670,7 +670,7 @@ static int func_000910B0(void *edge, void *hand, void *obj, char *item, int n)
 }
 
 /* Check the four limb definitions and try a fall hang if neither grip is active. */
-void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, int noFall)
+void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work, int noFall)
 {
     Vec4 a;
     Vec4 b;
@@ -682,7 +682,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
     int r;
     HangDef *p;
 
-    *(int *)(work + 0x60) = 0;
+    work->grip = 0;
     CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->id);
     CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->id);
     CharaCtrlResetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerUpDirectionHang->id);
@@ -711,7 +711,7 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
         unsigned int v = *h;
         char *res = dldResolve(h, v);
         if (res != 0) {
-            *(int *)(work + 0x60) = func_000910B0(work + 0x70, work + 0xB0, obj, res, dldCount(h, v));
+            work->grip = func_000910B0(work->edge, work->hand, obj, res, dldCount(h, v));
             r = 0;
             p = B_0018B748;
             i = 4;
@@ -722,10 +722,10 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
         }
     }
     if (!done) {
-        char *p70 = work + 0x70;
+        char *p70 = work->edge;
         register int r2 asm("$2") = 0;
         HangDef *q = B_0018B748;
-        char *pB0 = work + 0xB0;
+        char *pB0 = work->hand;
         int k;
         k = 4;
         do {
@@ -733,13 +733,13 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
             q++;
             k--;
         } while (k);
-        *(int *)(work + 0x60) = r2;
+        work->grip = r2;
     }
-    if (*(int *)(work + 0x60) & 1)
+    if (work->grip & 1)
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerEdgeGripSub->id);
-    if (*(int *)(work + 0x60) & 2)
+    if (work->grip & 2)
         CharaCtrlSetScriptCtrlStatus(obj, ScriptCtrlDef_SCRPlayerHandGripSub->id);
-    if (*(int *)(work + 0x60) == 0 && noFall == 0) {
+    if (work->grip == 0 && noFall == 0) {
         int fall;
         int mode;
         int hit;
@@ -751,22 +751,22 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, char *work, in
             || mode == ControlMode_PLAYER_TUMBLE_FALL || mode == ControlMode_PLAYER_HANG_AFTER_FALL)
             hit = func_000906D8(&a, &b, obj, c2, (int *)work);
         if (hit)
-            func_00090F28(obj, (GripWork *)work, &a, b.f);
+            func_00090F28(obj, work, &a, b.f);
     }
     lc = GetLayoutClass(obj);
     if (lc->hasParent != 0) {
-        char *geo = (char *)lc + 0xC0;
-        if (*(int *)work != 0) {
-            *(int *)work = 0;
-            DeleteTwoWayLink(work + 0x50);
+        char *geo = lc->parentPoint;
+        if (work->valid != 0) {
+            work->valid = 0;
+            DeleteTwoWayLink(work->link);
         }
-        *(int *)work = 1;
-        CopyGeometryPointer(work + 0x10, geo);
-        AddTwoWayLinkNext((char *)GetLayoutClass(GetGeometryPointerObject(geo)) + 0x118, work + 0x50);
+        work->valid = 1;
+        CopyGeometryPointer(work->geo, geo);
+        AddTwoWayLinkNext((char *)GetLayoutClass(GetGeometryPointerObject(geo)) + 0x118, work->link);
     }
 }
 
-void player_initHangPointWork(char *w)
+void player_initHangPointWork(GripWork *w)
 {
     HangDef defs[4] = {
         { SkelFocusDef_PLAYER_HAND_L_START[2], SkelFocusDef_PLAYER_HAND_L_END[2],
@@ -782,16 +782,16 @@ void player_initHangPointWork(char *w)
 
     for (i = 3; i != -1; i--)
         B_0018B748[i] = defs[i];
-    *(int *)(w + 0x60) = 0;
-    InitTwoWayLink(w + 0x50, w);
-    *(int *)w = 0;
+    w->grip = 0;
+    InitTwoWayLink(w->link, w);
+    w->valid = 0;
 }
 
-void player_resetHangPointWork(char *p)
+void player_resetHangPointWork(GripWork *p)
 {
-    if (*(int *)(p + 0x0) != 0) {
-        *(int *)(p + 0x0) = 0;
-        DeleteTwoWayLink(p + 0x50);
+    if (p->valid != 0) {
+        p->valid = 0;
+        DeleteTwoWayLink(p->link);
     }
 }
 

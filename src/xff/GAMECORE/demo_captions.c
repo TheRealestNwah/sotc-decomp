@@ -233,21 +233,23 @@ void SetCaptionPauseFlag(int arg0)
     D_00179FEC = arg0;
 }
 
+/* The DisplayCaptionTable functions fill the block through casts: plain field stores are scheduled differently from the
+ * Original around the list head (D_00179FF4). */
 int DisplayCaptionTable(int table, int arg1)
 {
     int time = 0x19;
-    char *c = iosMallocAlign(&rootPtn, 0x1C, 0x10);
+    CaptionCtx *c = iosMallocAlign(&rootPtn, sizeof(CaptionCtx), 0x10);
     void (*cb)(void *, void *);
     int obj;
 
-    *(int *)(c + 0x10) = time;
-    *(int *)(c + 0x0) = table;
-    *(int *)(c + 0xC) = arg1;
-    *(int *)(c + 0x4) = 0;
-    *(int *)(c + 0x8) = 0;
-    *(int *)(c + 0x14) = 0;
-    *(char **)(c + 0x18) = (char *)D_00179FF4;
-    D_00179FF4 = (CaptionCtx *)c;
+    *(int *)&c->time = time;
+    *(int *)&c->table = table;
+    *(int *)&c->prio = arg1;
+    *(int *)&c->parent = 0;
+    *(int *)&c->done = 0;
+    *(int *)&c->hidden = 0;
+    *(char **)&c->next = (char *)D_00179FF4;
+    D_00179FF4 = c;
     D_00179FF8++;
     cb = D_00012210;
     obj = gcCreateScriptObj((void (*)(void *))func_000118C8, c, &rootPtn, 0x1000, 0, 0xA, RO_0017CA48);
@@ -259,21 +261,21 @@ int DisplayCaptionTable(int table, int arg1)
 int DisplayCaptionTableChild(int table, int parent, int arg1)
 {
     int time = 0x19;
-    char *c = iosMallocAlign(&rootPtn, 0x1C, 0x10);
+    CaptionCtx *c = iosMallocAlign(&rootPtn, sizeof(CaptionCtx), 0x10);
     void (*cb)(void *, void *);
     void (*fn)(void *);
     void *root;
     char *name;
     int obj;
 
-    *(int *)(c + 0x0) = table;
-    *(int *)(c + 0xC) = arg1;
-    *(int *)(c + 0x4) = parent;
-    *(int *)(c + 0x10) = time;
-    *(int *)(c + 0x8) = 0;
-    *(int *)(c + 0x14) = 0;
-    *(char **)(c + 0x18) = (char *)D_00179FF4;
-    D_00179FF4 = (CaptionCtx *)c;
+    *(int *)&c->table = table;
+    *(int *)&c->prio = arg1;
+    *(int *)&c->parent = parent;
+    *(int *)&c->time = time;
+    *(int *)&c->done = 0;
+    *(int *)&c->hidden = 0;
+    *(char **)&c->next = (char *)D_00179FF4;
+    D_00179FF4 = c;
     D_00179FF8++;
     cb = D_00012210;
     name = RO_0017CA60;
@@ -293,23 +295,23 @@ int DisplayCaptionTableChild(int table, int parent, int arg1)
 int DisplayCaptionTableBlock(int table, int parent, int a2, int *layer)
 {
     int k19;
-    char *c = iosMallocAlign(&rootPtn, 0x1C, 0x10);
+    CaptionCtx *c = iosMallocAlign(&rootPtn, sizeof(CaptionCtx), 0x10);
     void (*fn)(void *);
     void (*cb)(void *, void *);
     char *name;
     int obj;
 
-    *(int *)(c + 0x0) = table;
+    *(int *)&c->table = table;
     k19 = 0x19;
-    *(int *)(c + 0x4) = parent;
-    *(int **)(c + 0x8) = layer;
+    *(int *)&c->parent = parent;
+    *(int **)&c->done = layer;
     if (layer != 0)
         *layer = 0;
-    *(int *)(c + 0xC) = a2;
-    *(int *)(c + 0x10) = k19;
-    *(int *)(c + 0x14) = 0;
-    *(char **)(c + 0x18) = (char *)D_00179FF4;
-    D_00179FF4 = (CaptionCtx *)c;
+    *(int *)&c->prio = a2;
+    *(int *)&c->time = k19;
+    *(int *)&c->hidden = 0;
+    *(char **)&c->next = (char *)D_00179FF4;
+    D_00179FF4 = c;
     D_00179FF8++;
     fn = (void (*)(void *))func_000118C8;
     cb = D_00012210;
@@ -325,20 +327,20 @@ int DisplayCaptionTableBlock(int table, int parent, int a2, int *layer)
 
 int DisplayCaptionTableBlockWithDlLayer(int table, int a1, int a2, int a3, int *layer)
 {
-    char *c = iosMallocAlign(&rootPtn, 0x1C, 0x10);
+    CaptionCtx *c = iosMallocAlign(&rootPtn, sizeof(CaptionCtx), 0x10);
     void (*cb)(void *, void *);
     int obj;
 
-    *(int *)(c + 0x0) = table;
-    *(int *)(c + 0x4) = a1;
-    *(int **)(c + 0x8) = layer;
+    *(int *)&c->table = table;
+    *(int *)&c->parent = a1;
+    *(int **)&c->done = layer;
     if (layer != 0)
         *layer = 0;
-    *(int *)(c + 0xC) = a2;
-    *(int *)(c + 0x10) = a3;
-    *(int *)(c + 0x14) = 0;
-    *(char **)(c + 0x18) = (char *)D_00179FF4;
-    D_00179FF4 = (CaptionCtx *)c;
+    *(int *)&c->prio = a2;
+    *(int *)&c->time = a3;
+    *(int *)&c->hidden = 0;
+    *(char **)&c->next = (char *)D_00179FF4;
+    D_00179FF4 = c;
     D_00179FF8++;
     cb = D_00012210;
     obj = gcCreateScriptObj((void (*)(void *))func_000118C8, c, &rootPtn, 0x1000, 0, 0xA, RO_0017CA88);
@@ -361,14 +363,14 @@ void QuitCaptionSubThreadAll(void)
     D_00179FF0 = 0;
 }
 
-static void func_000121C8(void *unused, char *w)
+static void func_000121C8(void *unused, CaptionJob *w)
 {
-    void (*cb)(void) = *(void (**)(void))(w + 0x2C);
+    void (*cb)(void) = w->onFinish;
 
     if (cb != 0) {
         cb();
     }
-    --**(int **)(w + 0x30);
+    --*w->count;
     iosFree(w);
 }
 

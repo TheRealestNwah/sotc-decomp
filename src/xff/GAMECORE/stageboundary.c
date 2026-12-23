@@ -20,7 +20,7 @@ extern SheetSegHeader *GetWorldLayoutSheetSegHeader(void);
 extern void *memset(void *, int, unsigned int);
 extern void SetInitFogColClassFromStageData(FogInit *data);
 extern void SeemlessInitFogTargetParamWorldLayout(void *src);
-extern void setLightParam(LightParam *);
+extern void setLightParam(WorldLayout *);
 extern void *gcCreateScriptObj(void *, int, void *, int, int, int, char *);
 
 void st_stageboundary(void)
@@ -55,25 +55,25 @@ void st_stageboundary(void)
     }
 }
 
-static int func_0002D948(char *p)
+static int func_0002D948(StageContext *context)
 {
     FogInit copy;
     FogInit fog;
-    char *hdr = (char *)GetWorldLayoutSheetSegHeader();
-    char *layout;
+    SheetSegHeader *hdr = GetWorldLayoutSheetSegHeader();
+    WorldLayout *layout;
 
     if (hdr != 0) {
-        layout = *(char **)(hdr + 0x10) + *(int *)(p + 0x20) * 156;
+        layout = &hdr->layouts[context->id];
         memset(&fog, 0, sizeof(fog));
-        fog.near = *(float *)(layout + 0x20);
-        fog.far = *(float *)(layout + 0x24);
-        fog.density = *(float *)(layout + 0x28);
-        fog.min = *(float *)(layout + 0x2C);
+        fog.near = layout->fogNear;
+        fog.far = layout->fogFar;
+        fog.density = layout->fogDensity;
+        fog.min = layout->fogMin;
         fog.max = 1.0f;
-        fog.r = *(unsigned char *)(layout + 0x30);
-        fog.g = *(unsigned char *)(layout + 0x31);
-        fog.b = *(unsigned char *)(layout + 0x32);
-        fog.a = *(unsigned char *)(layout + 0x33);
+        fog.r = layout->fogR;
+        fog.g = layout->fogG;
+        fog.b = layout->fogB;
+        fog.a = layout->fogA;
         copy = fog;
         SetInitFogColClassFromStageData(&copy);
         SeemlessInitFogTargetParamWorldLayout(layout);
@@ -81,12 +81,12 @@ static int func_0002D948(char *p)
     return 0;
 }
 
-static int func_0002DA60(LightRef *r)
+static int func_0002DA60(StageContext *context)
 {
     SheetSegHeader *h = GetWorldLayoutSheetSegHeader();
 
     if (h != 0)
-        setLightParam(&h->lights[r->light]);
+        setLightParam(&h->layouts[context->id]);
     return 0;
 }
 
