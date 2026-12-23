@@ -139,9 +139,9 @@ static inline int notTop(CaptionCtx *c)
 
     if (D_00179FEC != 0)
         return 1;
-    for (; q != 0; q = *(char **)(q + 0x18)) {
-        if (*(int *)(q + 0xC) >= max) {
-            max = *(int *)(q + 0xC);
+    for (; q != 0; q = (char *)((CaptionCtx *)q)->next) {
+        if (((CaptionCtx *)q)->prio >= max) {
+            max = ((CaptionCtx *)q)->prio;
             best = q;
         }
     }

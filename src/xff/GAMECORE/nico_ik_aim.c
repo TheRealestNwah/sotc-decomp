@@ -229,7 +229,7 @@ void nico_IK_setTargetQFromSkeletonRestWithLimit(IkTarget *ik, void *base, int o
         *w = *w >= 0.0f ? *w : 0.0f;
     }
     cur = (Vec4 *)((ik->idx << 4) + (int)ik->q);
-    src = (Vec4 *)((idx << 4) + *(int *)((char *)cc + 0x328));
+    src = (Vec4 *)((idx << 4) + (int)((ObjCharacter *)cc)->ikBlendQuats);
     t = *w;
     {
         register s128 tq __asm__("$3") = cur->q;

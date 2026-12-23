@@ -1,5 +1,6 @@
 /* The GAMECORE knight boss Source group (nico_KnightBossStart .. SCRKnightBossPartsBroken). */
 
+#include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "game_object.h"
 #include "script_class.h"
@@ -28,8 +29,8 @@ extern GameObject *GameObject_KNIGHT_NECK_PARTS;
 extern GameObject *GameObject_KNIGHT_NECK_BREAK;
 extern int _gameFlagChk(int);
 extern void _SCRStartLWS(int, int, int, int *);
-extern GameObj *SkelFocusDef_KNIGHT_UDE_R;
-extern GameObj *SkelFocusDef_KNIGHT_NECK;
+extern SkelFocusDef *SkelFocusDef_KNIGHT_UDE_R;
+extern SkelFocusDef *SkelFocusDef_KNIGHT_NECK;
 extern char YUnitVector[];
 extern int chkGameFlagForGameObj(int);
 extern int setGameFlagForGameObj(int);
@@ -100,11 +101,11 @@ static void func_000631A0(void *character)
     if (chkGameFlagForGameObj((*(GameObj * *)&GameObject_KNIGHT_ARM_BREAK)->id) == 0) {
         _SCRStartLWS((*(GameObj * *)&GameObject_KNIGHT_ARM_PARTS)->id, -1, 6, 0);
         _SCRStartLWS((*(GameObj * *)&GameObject_KNIGHT_NECK_PARTS)->id, -1, 6, 0);
-        GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_UDE_R->id, 1);
+        GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_UDE_R->node, 1);
         StabilizeToYRotQuaternion(&L.q);
         vu0_axisZ(&L.rot, &L.q);
         SCRSetLWSGeometryWithZY((*(GameObj * *)&GameObject_KNIGHT_ARM_BREAK)->id, 0, &L.pos, &L.rot, YUnitVector);
-        GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_NECK->id, 0);
+        GetMotionNodeQuaternionPos(&L.q, &L.pos, character, SkelFocusDef_KNIGHT_NECK->node, 0);
         StabilizeToYRotQuaternion(&L.q);
         vu0_axisZ(&L.rot, &L.q);
         SCRSetLWSGeometryWithZY((*(GameObj * *)&GameObject_KNIGHT_NECK_BREAK)->id, 0, &L.pos, &L.rot, YUnitVector);

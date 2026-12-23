@@ -171,7 +171,7 @@ void SCRFuncNargaSetWallAttainDir(void *actor)
     ObjLayout *layout = GetLayoutClass(actor);
     char *target = (char *)work->playerLayout;
     float *direction = ai->wallDir;
-    vu0_sub4(direction, *(float **)(target + 0x134), layout->worldPos);
+    vu0_sub4(direction, ((ObjLayout *)target)->worldPos, layout->worldPos);
     ai->wallDir[1] = 0.0f;
     vu0_normalize3(direction, direction);
 }

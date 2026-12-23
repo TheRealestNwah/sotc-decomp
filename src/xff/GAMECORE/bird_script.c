@@ -164,7 +164,7 @@ static void func_00034C98(BirdWork *w)
         w->lastPlayerDist = w->playerDist;
         layout = GetLayoutClass((int)th);
         other = (char *)getSCRDataCtrlWork(th)->playerLayout;
-        d = vu0_distXZ(layout->worldPos, *(float **)(other + 0x134));
+        d = vu0_distXZ(layout->worldPos, ((ObjLayout *)other)->worldPos);
         w->playerDist = d;
         isysGetThisSubThread();
         SCRExecBossPostProcess(w->boss);

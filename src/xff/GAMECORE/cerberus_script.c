@@ -1,3 +1,4 @@
+#include "skeleton.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -43,10 +44,10 @@ extern NodeDef *MotRootHeightAdjustNodeDef_LEO_FRONT_RIGHT;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_FRONT_LEFT;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_REAR_RIGHT;
 extern NodeDef *MotRootHeightAdjustNodeDef_LEO_REAR_LEFT;
-extern NodeDef *SkelFocusDef_LEOBone_B_HIP_B_L;
-extern NodeDef *SkelFocusDef_LEOBone_B_HIP_B_R;
-extern NodeDef *SkelFocusDef_LEOBone_F_JOWAN_L;
-extern NodeDef *SkelFocusDef_LEOBone_F_JOWAN_R;
+extern SkelFocusDef *SkelFocusDef_LEOBone_B_HIP_B_L;
+extern SkelFocusDef *SkelFocusDef_LEOBone_B_HIP_B_R;
+extern SkelFocusDef *SkelFocusDef_LEOBone_F_JOWAN_L;
+extern SkelFocusDef *SkelFocusDef_LEOBone_F_JOWAN_R;
 extern void *isysGetThisSubThread(void);
 extern int iosCreatePartition(void *, int);
 extern ScriptCharacter *GetScriptCharacterClass(void *);

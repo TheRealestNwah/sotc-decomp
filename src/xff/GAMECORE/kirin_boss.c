@@ -1,3 +1,4 @@
+#include "skeleton.h"
 #include "dld.h"
 #include "gc_global.h"
 #include "gamecore/boss_ai_work.h"
@@ -35,16 +36,16 @@ extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_RIGHT;
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_FRONT_LEFT;
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_REAR_RIGHT;
 extern KirinNodeDef *MotRootHeightAdjustNodeDef_KIRIN_REAR_LEFT;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_HARA;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MUNE;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KUBI;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KUBI_B;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KATA_L;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KATA_R;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_KOSI;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_L;
-extern KirinNodeDef *SkelFocusDef_BOSS_GENERALBone_MATA_R;
-extern KirinNodeDef *SkelFocusDef_BOSS_TAIL_A;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_HARA;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_MUNE;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_KUBI;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_KUBI_B;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_KATA_L;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_KATA_R;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_KOSI;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_MATA_L;
+extern SkelFocusDef *SkelFocusDef_BOSS_GENERALBone_MATA_R;
+extern SkelFocusDef *SkelFocusDef_BOSS_TAIL_A;
 
 extern char ZeroPoint[];
 extern ObjLayout *GetLayoutClass(void *);

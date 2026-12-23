@@ -1,3 +1,4 @@
+#include "skeleton.h"
 #include "script_ctrl_def.h"
 #include "motion_class.h"
 #include "gc_global.h"
@@ -40,11 +41,11 @@ extern ObjLayout *GetLayoutClass(void *);
 extern const float RO_0017F670;
 extern float iosGetTableCos(short);
 extern float iosGetTableSin(short);
-extern int *SkelFocusDef_PLAYER_FOOT_L_START, *SkelFocusDef_PLAYER_FOOT_L_END;
-extern int *SkelFocusDef_PLAYER_FOOT_R_START, *SkelFocusDef_PLAYER_FOOT_R_END;
-extern int *SkelFocusDef_PLAYER_HAND_L_START, *SkelFocusDef_PLAYER_HAND_L_END;
-extern int *SkelFocusDef_PLAYER_HAND_R_START, *SkelFocusDef_PLAYER_HAND_R_END;
-extern int *SkelFocusDef_PLAYER_HAND_SUB_START;
+extern SkelFocusDef *SkelFocusDef_PLAYER_FOOT_L_START, *SkelFocusDef_PLAYER_FOOT_L_END;
+extern SkelFocusDef *SkelFocusDef_PLAYER_FOOT_R_START, *SkelFocusDef_PLAYER_FOOT_R_END;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HAND_L_START, *SkelFocusDef_PLAYER_HAND_L_END;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HAND_R_START, *SkelFocusDef_PLAYER_HAND_R_END;
+extern SkelFocusDef *SkelFocusDef_PLAYER_HAND_SUB_START;
 extern int *isysGroupForFirst(void *, int);
 extern int *isysGroupForNext(int *, int);
 extern int CheckCollisionInsideOfObjectBoundary(int, Vec4 *, float);
@@ -577,7 +578,7 @@ static void func_00090F28(void *obj, GripWork *w, void *unused, float *dir)
     char geo[0x40];
     char *ch = GetCharacterClass(obj);
 
-    GetCharacterClassMotionInterpNodePosition(hand.f, ch, SkelFocusDef_PLAYER_HAND_SUB_START[2]);
+    GetCharacterClassMotionInterpNodePosition(hand.f, ch, SkelFocusDef_PLAYER_HAND_SUB_START->node);
     if (w->valid != 0) {
         GetGeometryPointerPosition(pos.f, w->geo);
         if (pos.f[1] - 0.1f < hand.f[1])
@@ -772,13 +773,13 @@ void player_updateAttrStatusAndFindHangPosWithFallDown(void *obj, GripWork *work
 void player_initHangPointWork(GripWork *w)
 {
     HangDef defs[4] = {
-        { SkelFocusDef_PLAYER_HAND_L_START[2], SkelFocusDef_PLAYER_HAND_L_END[2],
+        { SkelFocusDef_PLAYER_HAND_L_START->node, SkelFocusDef_PLAYER_HAND_L_END->node,
           ScriptCtrlDef_SCRPlayerLHandSlip->status, ScriptCtrlDef_SCRPlayerLHandGrip->status, 1, 1 },
-        { SkelFocusDef_PLAYER_HAND_R_START[2], SkelFocusDef_PLAYER_HAND_R_END[2],
+        { SkelFocusDef_PLAYER_HAND_R_START->node, SkelFocusDef_PLAYER_HAND_R_END->node,
           ScriptCtrlDef_SCRPlayerRHandSlip->status, ScriptCtrlDef_SCRPlayerRHandGrip->status, 1, 1 },
-        { SkelFocusDef_PLAYER_FOOT_L_START[2], SkelFocusDef_PLAYER_FOOT_L_END[2],
+        { SkelFocusDef_PLAYER_FOOT_L_START->node, SkelFocusDef_PLAYER_FOOT_L_END->node,
           ScriptCtrlDef_SCRPlayerLFootSlip->status, ScriptCtrlDef_SCRPlayerLFootGrip->status, 0, 0 },
-        { SkelFocusDef_PLAYER_FOOT_R_START[2], SkelFocusDef_PLAYER_FOOT_R_END[2],
+        { SkelFocusDef_PLAYER_FOOT_R_START->node, SkelFocusDef_PLAYER_FOOT_R_END->node,
           ScriptCtrlDef_SCRPlayerRFootSlip->status, ScriptCtrlDef_SCRPlayerRFootGrip->status, 0, 0 },
     };
     int i;

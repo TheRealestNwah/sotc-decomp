@@ -1,3 +1,4 @@
+#include "skeleton.h"
 #include "control_class.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -1033,12 +1034,12 @@ void _setNodeHPBIllegal(int idx, char *obj, char *base, float *q, float h, float
     float *cur = (float *)(base + idx * 16);
     char *node;
     __asm__("" : "+r"(cur));
-    { char *nb = *(char **)(obj + 8); __asm__("" : "+r"(nb)); node = nb + idx * 64; }
+    { char *nb = (char *)((Skeleton *)obj)->nodes; __asm__("" : "+r"(nb)); node = nb + idx * 64; }
 
-    if (*(int *)(node + 0x38) >= 0) {
+    if (((SkeletonNode *)node)->parent >= 0) {
         q = IdentityQuaternion;
     }
-    vu0_quatMul(L.a, q, (float *)(node + 0x20));
+    vu0_quatMul(L.a, q, ((SkeletonNode *)node)->quat);
     vu0_quatConj(L.neg, L.a);
     vu0_quatMul(L.c, L.neg, cur);
     *(s128 *)cur = *(s128 *)L.a;
@@ -1080,10 +1081,10 @@ void _setNodeHPB(int idx, char *obj, char *base, float *q, int halfPi, float h, 
     float *qq = L.q10;
     float *cur = (float *)(base + idx * 16);
     float *rr;
-    char *node = *(char **)(obj + 8) + idx * 64;
+    char *node = (char *)((Skeleton *)obj)->nodes + idx * 64;
     float *out;
 
-    if (*(int *)(node + 0x38) < 0) {
+    if (((SkeletonNode *)node)->parent < 0) {
         rr = L.r;
     } else {
         rr = L.r;
@@ -1152,7 +1153,7 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
     s128 r1, r2, r3;
     s128 *src;
     float *out;
-    char *nodes = *(char **)(obj + 8);
+    char *nodes = (char *)((Skeleton *)obj)->nodes;
     int idx = 0;
 
     vu0_quatConj(neg, q);
@@ -1177,7 +1178,7 @@ void _setRootXYZHPB(char *obj, char *base, float *q, float *pos, float *scale, f
         }
         vu0_quatMul(cur, cur, c);
         vu0_normalize4(cur);
-    } while ((idx = *(int *)(nodes + idx * 64 + 0x34)) >= 0);
+    } while ((idx = ((SkeletonNode *)nodes)[idx].sibling) >= 0);
     out = (float *)&r1;
     src = &r1;
     out[3] = 0.0f;

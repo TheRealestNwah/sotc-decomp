@@ -237,7 +237,7 @@ void st_defaultAI(void)
     float last = 0.0f;
     GetLayoutClass((void *)self);
     for (;;) {
-        float now = *(float *)(getGlobals() + 0x178);
+        float now = ((GcGlobalVar *)getGlobals())->gameTime;
         if (now - last > 10.0f) {
             last = now;
         }
@@ -470,7 +470,7 @@ static int func_0000B5E0(void)
         char *cls = GetLayoutClass(GAMEUTIL_get_player_obj());
         outside = CheckPositionInsideOfJudgeVolumeObjectByLabel(buf, (int)GameObject_LAKE_ENV->obj,
                                                                SCRJudgeVolumeDef_PLAYER_WHISTLE_AREA,
-                                                               *(int *)(cls + 0x134)) != 1;
+                                                               (int)((ObjLayout *)cls)->worldPos) != 1;
     }
     return outside;
 }

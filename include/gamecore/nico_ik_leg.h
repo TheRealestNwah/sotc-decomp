@@ -2,6 +2,7 @@
 #define GAMECORE_NICO_IK_LEG_H
 
 #include "common.h"
+#include "skeleton.h"
 
 typedef float Vec4[4] __attribute__((aligned(16)));
 
@@ -10,35 +11,6 @@ typedef union {
     s128 q;
     float f[4];
 } VecQ;
-
-/* One node of a skeleton. */
-typedef struct {
-    Vec4 pad0;
-    Vec4 pos;
-    Vec4 quat;
-    int child;
-    int sibling;
-    int parent;
-    int pad3C;
-} SkeletonNode;
-
-/* A point fixed to a node, such as the tip of a foot. */
-typedef struct {
-    Vec4 pad0;
-    Vec4 pos;
-    Vec4 quat;
-    int parent;
-    char pad34[0xC];
-} OptionNode;
-
-typedef struct {
-    int pad0;
-    int nodeCount;
-    SkeletonNode *nodes;
-    char padC[0x14];
-    int optionCount; /* 0x20 */
-    OptionNode *options;
-} Skeleton;
 
 /* What an IK callback gets: the character, its quaternions and matrices, and the node to solve. */
 typedef struct {

@@ -7,6 +7,7 @@
  * func_000160E0 inlines gameflowChangeHorse (gfChangeHorse); keep them as static inlines, since
  * calling the global functions changes the generated code. */
 
+#include "object_class.h"
 #include "script_ctrl_def.h"
 #include "dld.h"
 #include "gc_global.h"
@@ -500,7 +501,7 @@ static void func_00016450(int unused)
                          "sqc2 vf5, 0x0(%0)\n"
                          : : "r"(&pos), "r"(&center) : "memory");
     setGeom(obj, &pos, -boss->playerYaw);
-    backStageGobjSave(*(int *)(GetLayoutClass(obj) + 0x1A4));
+    backStageGobjSave((int)((ObjLayout *)GetLayoutClass(obj))->releaseArg);
     gStatRestartPlayerChara();
     if (boss != BossStatus_EVIS) {
         gStatReloadHorseChara();
@@ -1057,7 +1058,8 @@ sw:
                 fadeOut(3.0f, 1, 0);
                 sheetMgrLoadSegmentIndex(sh, seg, &stSeg);
                 WAIT(stSeg);
-                DisplayCaptionTableBlockWithDlLayer(*(char **)(sh + 0x10) + seg * 5 * 4 + 4, 0, 0, 0x1C, &captionDone);
+                DisplayCaptionTableBlockWithDlLayer(((DldModule *)sh)->data + seg * 5 * 4 + 4, 0, 0, 0x1C,
+                                                    &captionDone);
                 while (!captionDone) {
                     if (spriteMenuCheckSelectPushPad() == 1)
                         QuitCaptionSubThreadAll();
