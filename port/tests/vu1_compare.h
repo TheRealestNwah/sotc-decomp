@@ -58,6 +58,22 @@ static float rngf(float lo, float hi)
     return lo + (hi - lo) * (float)(rng() & 0xFFFFFF) / 16777216.0f;
 }
 
+/* Equal bytes, or both words NaN as x86 reads them. Which operand's payload a
+ * NaN result keeps depends on the order the compiler picks, and the PS2 has no
+ * NaN, so neither is more right; integer words run through arithmetic make them. */
+static int vu1_same(const void *a, const void *b, size_t size)
+{
+    const uint8_t *x = a, *y = b;
+    for (size_t i = 0; i < size; i += 4) {
+        uint32_t u, v;
+        memcpy(&u, x + i, 4);
+        memcpy(&v, y + i, 4);
+        if (u != v && ((u & 0x7FFFFFFFu) <= 0x7F800000u || (v & 0x7FFFFFFFu) <= 0x7F800000u))
+            return 0;
+    }
+    return 1;
+}
+
 struct vu1_pair {
     struct vu1 *ref, *c;
     struct kick_log ref_kicks, c_kicks;
@@ -114,7 +130,7 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
     char where[160];
     snprintf(where, sizeof(where), "step %d (%s)", p->steps, what);
     if (p->ref_kicks.count != p->c_kicks.count || p->ref_kicks.size != p->c_kicks.size ||
-        memcmp(p->ref_kicks.data, p->c_kicks.data, p->ref_kicks.size) != 0) {
+        !vu1_same(p->ref_kicks.data, p->c_kicks.data, p->ref_kicks.size)) {
         fprintf(stderr, "%s: kicks differ: %d packets, %zu bytes vs %d, %zu\n", where, p->ref_kicks.count,
                 p->ref_kicks.size, p->c_kicks.count, p->c_kicks.size);
         size_t n = p->ref_kicks.size < p->c_kicks.size ? p->ref_kicks.size : p->c_kicks.size;
@@ -126,7 +142,7 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
         bad++;
     }
     for (uint32_t q = 0; q < VU1_MEM_SIZE / 16; q++) {
-        if (memcmp(p->ref->mem + q * 16, p->c->mem + q * 16, 16) != 0) {
+        if (!vu1_same(p->ref->mem + q * 16, p->c->mem + q * 16, 16)) {
             const uint32_t *a = (const uint32_t *)(p->ref->mem + q * 16), *b = (const uint32_t *)(p->c->mem + q * 16);
             if (bad < 8)
                 fprintf(stderr, "%s: mem %03X: %08X %08X %08X %08X vs %08X %08X %08X %08X\n", where, q, a[0], a[1], a[2],
@@ -137,7 +153,7 @@ static int vu1_pair_compare(struct vu1_pair *p, const char *what)
     for (int r = 1; r < 32; r++) {
         if (!(p->live_vf >> r & 1u))
             continue;
-        if (memcmp(&p->ref->vf[r], &p->c->vf[r], 16) != 0) {
+        if (!vu1_same(&p->ref->vf[r], &p->c->vf[r], 16)) {
             const uint32_t *a = p->ref->vf[r].u, *b = p->c->vf[r].u;
             fprintf(stderr, "%s: VF%02d: %08X %08X %08X %08X vs %08X %08X %08X %08X\n", where, r, a[0], a[1], a[2], a[3],
                     b[0], b[1], b[2], b[3]);
