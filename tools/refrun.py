@@ -187,6 +187,7 @@ class Field:
     section: str | None = None
     offset: int = 0
     address: int | None = None
+    tolerance: float = 0.0  # floats: the largest difference diff accepts
 
     @property
     def width(self) -> int:
@@ -207,6 +208,7 @@ def _field(entry: dict) -> Field:
         section=entry.get("section"),
         offset=entry.get("offset", 0),
         address=entry.get("address"),
+        tolerance=entry.get("tolerance", 0.0),
     )
     if f.address is None and not (f.module and (f.symbol or f.section)):
         raise ValueError(f"{f.name}: give address, or module plus symbol or section")
@@ -411,7 +413,19 @@ def read_state(path: Path) -> dict[int, dict]:
     return frames
 
 
-def diff(expected: dict[int, dict], actual: dict[int, dict], only=None) -> dict | None:
+def _same(want, got, tolerance: float) -> bool:
+    if not tolerance:
+        return want == got
+    if isinstance(want, list) and isinstance(got, list):
+        return len(want) == len(got) and all(map(_same, want, got, [tolerance] * len(want)))
+    if isinstance(want, (int, float)) and isinstance(got, (int, float)):
+        return want == got or abs(want - got) <= tolerance
+    return want == got
+
+
+def diff(
+    expected: dict[int, dict], actual: dict[int, dict], only=None, tolerances=None
+) -> dict | None:
     """First frame where the two runs disagree, or None if every shared frame matches."""
     for key in sorted(expected):
         if key not in actual:
@@ -420,7 +434,12 @@ def diff(expected: dict[int, dict], actual: dict[int, dict], only=None) -> dict 
             break
         want, got = expected[key], actual[key]
         names = only or sorted(set(want) | set(got))
-        bad = {n: (want.get(n), got.get(n)) for n in names if want.get(n) != got.get(n)}
+        tol = tolerances or {}
+        bad = {
+            n: (want.get(n), got.get(n))
+            for n in names
+            if not _same(want.get(n), got.get(n), tol.get(n, 0.0))
+        }
         if bad:
             return {"frame": key, "missing": False, "fields": bad}
     return None
@@ -505,7 +524,12 @@ def _cmd_info(args) -> int:
 def _cmd_diff(args) -> int:
     expected, actual = read_state(args.expected), read_state(args.actual)
     only = args.fields.split(",") if args.fields else None
-    result = diff(expected, actual, only)
+    tolerances = {}
+    # The run's own copy of the state map says how close each float must be.
+    state_map = args.expected if args.expected.is_dir() else args.expected.parent
+    if (state_map / "state.toml").is_file():
+        tolerances = {f.name: f.tolerance for f in load_map(state_map / "state.toml")[1]}
+    result = diff(expected, actual, only, tolerances)
     shared = len(set(expected) & set(actual))
     if result is None:
         print(f"No divergence in {shared} shared frames.")
