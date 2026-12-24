@@ -281,3 +281,38 @@ void gs_gpu_vertices(const struct gs_pipe *p, const struct gs_vertex *in, uint32
         o->pad[0] = o->pad[1] = o->pad[2] = 0;
     }
 }
+
+struct gs_gpu_blocks gs_gpu_block_range(uint32_t bp, uint32_t bw, unsigned psm, int y, int width, int height)
+{
+    struct gs_gpu_blocks b = { 0, 0 };
+    int page_w = 64, page_h = 32;
+
+    if (width <= 0 || height <= 0)
+        return b;
+    if (psm == GS_PSMT8) {
+        page_w = 128;
+        page_h = 64;
+    } else if (psm == GS_PSMT4) {
+        page_w = 128;
+        page_h = 128;
+    } else if (psm == GS_PSMCT16 || psm == GS_PSMCT16S || psm == GS_PSMZ16 || psm == GS_PSMZ16S) {
+        page_h = 64;
+    }
+    if (width < (int)bw * 64)
+        width = (int)bw * 64;
+    uint32_t per_row = (uint32_t)(width + page_w - 1) / (uint32_t)page_w;
+    b.first = bp + (uint32_t)(y / page_h) * per_row * 32;
+    b.end = bp + (uint32_t)((y + height - 1) / page_h + 1) * per_row * 32;
+    if (bp % 32)
+        b.end += 32; /* a buffer that starts inside a page spills into the next */
+    if (b.end > 0x4000) {
+        b.first = 0;
+        b.end = 0x4000;
+    }
+    return b;
+}
+
+int gs_gpu_blocks_overlap(struct gs_gpu_blocks a, struct gs_gpu_blocks b)
+{
+    return a.first < b.end && b.first < a.end;
+}

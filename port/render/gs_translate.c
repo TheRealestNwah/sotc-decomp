@@ -525,6 +525,9 @@ static void start_transfer(struct gs_translator *t, unsigned dir)
 
     /* Draws queued before the transfer must see the old memory. */
     gs_translator_flush(t);
+    if (t->image.active) /* cut short: what it did write still counts */
+        transfer_done(t, 0, t->image.dbp, t->image.dbw, t->image.dpsm, t->image.x0, t->image.y0, t->image.w,
+            t->image.h);
     t->image.active = 0;
 
     switch (dir) {

@@ -16,7 +16,7 @@
 #define TARGET_HEIGHT 1024
 #define RAW_TEXA (0x80ull << 32)
 #define MAX_TARGETS 32
-#define MAX_TEXTURES 128
+#define MAX_TEXTURES 512
 #define FLUSH_VERTICES (1u << 20)
 #define FLUSH_STAGING (64u << 20)
 #define STAGING_ALIGN 512 /* D3D12's texture placement alignment */
@@ -35,10 +35,11 @@ struct target {
 struct texture_entry {
     int used;
     struct gs_tex_regs key;
-    uint64_t generation;
+    int stale; /* a transfer wrote over what it was decoded from */
+    struct gs_gpu_blocks data, clut; /* where that is; clut empty for direct colour */
+    uint64_t hash; /* of those blocks when it was decoded */
     int width, height;
     SDL_GPUTexture *tex;
-    uint8_t *pixels; /* what was uploaded, to revalidate the entry after a transfer */
 };
 
 struct pipeline_entry {
@@ -73,7 +74,6 @@ struct upload {
 struct gs_gpu {
     SDL_GPUDevice *device;
     const uint8_t *vram;
-    uint64_t generation;
 
     SDL_GPUShader *draw_vs, *draw_ps, *fullscreen_vs, *depth_ps;
     SDL_GPUGraphicsPipeline *depth_load;
@@ -447,7 +447,6 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
     }
     for (int i = 0; i < MAX_TEXTURES; i++) {
         SDL_ReleaseGPUTexture(d, gpu->textures[i].tex);
-        free(gpu->textures[i].pixels);
     }
     for (int i = 0; i < gpu->pipeline_count; i++)
         SDL_ReleaseGPUGraphicsPipeline(d, gpu->pipelines[i].pipeline);
@@ -586,6 +585,68 @@ static int depth_target(struct gs_gpu *gpu, uint32_t zbp, unsigned zpsm, uint32_
 /* ---- textures ---- */
 
 /* Finds the texture a pipe samples; fills the plan's texture uniforms. Returns 0, or -1 to skip the draw. */
+/* Where an indexed texture's palette is: CSM1's fits a page at CBP, CSM2's is
+ * a row of 256 colours at TEXCLUT's offset in a buffer at CBP. */
+static struct gs_gpu_blocks clut_blocks(const struct gs_pipe *p, unsigned psm)
+{
+    struct gs_gpu_blocks none = { 0, 0 };
+    uint32_t cbp = GS_FIELD(p->tex0, 37, 14);
+    unsigned cpsm = GS_FIELD(p->tex0, 51, 4);
+
+    if (gs_psm_bpp(psm) > 8 && psm != GS_PSMT8H && psm != GS_PSMT4HL && psm != GS_PSMT4HH)
+        return none;
+    if (!GS_FIELD(p->tex0, 55, 1))
+        return gs_gpu_block_range(cbp, 1, cpsm, 0, 64, 1);
+    uint32_t cbw = GS_FIELD(p->texclut, 0, 6), cou = GS_FIELD(p->texclut, 6, 6), cov = GS_FIELD(p->texclut, 12, 10);
+    return gs_gpu_block_range(cbp, cbw, cpsm, (int)cov, (int)cou * 16 + 256, 1);
+}
+
+/* A hash of the 256-byte blocks a rectangle of a buffer lies in, continuing
+ * from `h`. Only its own blocks, so a neighbour in the same page doesn't
+ * count. */
+static uint64_t hash_rect(const uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int x0, int y0, int width,
+    int height, uint64_t h)
+{
+    /* A block's size in pixels. */
+    int block_w = 8, block_h = 8;
+    if (psm == GS_PSMCT16 || psm == GS_PSMCT16S || psm == GS_PSMZ16 || psm == GS_PSMZ16S) {
+        block_w = 16;
+    } else if (psm == GS_PSMT8) {
+        block_w = 16;
+        block_h = 16;
+    } else if (psm == GS_PSMT4) {
+        block_w = 32;
+        block_h = 16;
+    }
+    for (int y = y0 - y0 % block_h; y < y0 + height; y += block_h)
+        for (int x = x0 - x0 % block_w; x < x0 + width; x += block_w) {
+            const uint8_t *p = vram + (gs_vram_offset(bp, bw, psm, x, y, NULL) & ~255u);
+            for (int i = 0; i < 256; i += 8) {
+                uint64_t w;
+                memcpy(&w, p + i, sizeof(w));
+                h = (h ^ w) * 0x100000001B3ull; /* FNV-1a, a word at a time */
+                h ^= h >> 29;
+            }
+        }
+    return h;
+}
+
+/* A hash of everything in GS memory a texture is decoded from. */
+static uint64_t texture_hash(const struct gs_gpu *gpu, const struct gs_pipe *p, unsigned psm, int width, int height)
+{
+    uint64_t h = hash_rect(gpu->vram, GS_FIELD(p->tex0, 0, 14), GS_FIELD(p->tex0, 14, 6), psm, 0, 0, width, height,
+        0xCBF29CE484222325ull);
+
+    if (gs_psm_bpp(psm) > 8 && psm != GS_PSMT8H && psm != GS_PSMT4HL && psm != GS_PSMT4HH)
+        return h;
+    uint32_t cbp = GS_FIELD(p->tex0, 37, 14);
+    unsigned cpsm = GS_FIELD(p->tex0, 51, 4);
+    if (!GS_FIELD(p->tex0, 55, 1)) /* CSM1: 256 entries, and CSA's offsets into them */
+        return hash_rect(gpu->vram, cbp, 1, cpsm, 0, 0, 16, gs_psm_bpp(cpsm) == 16 ? 32 : 16, h);
+    uint32_t cbw = GS_FIELD(p->texclut, 0, 6), cou = GS_FIELD(p->texclut, 6, 6), cov = GS_FIELD(p->texclut, 12, 10);
+    return hash_rect(gpu->vram, cbp, cbw, cpsm, (int)cou * 16, (int)cov, 256, 1, h);
+}
+
 static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gpu_plan *plan, SDL_GPUTexture **tex,
     int *tex_target)
 {
@@ -614,54 +675,54 @@ static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gp
     }
 
     struct gs_tex_regs key = { p->tex0, p->texa, p->texclut };
-    struct texture_entry *stale = NULL;
     for (int i = 0; i < MAX_TEXTURES; i++) {
         struct texture_entry *t = &gpu->textures[i];
-        if (!t->used || memcmp(&t->key, &key, sizeof(key)) != 0)
-            continue;
-        if (t->generation == gpu->generation) {
+        if (t->used && !t->stale && memcmp(&t->key, &key, sizeof(key)) == 0) {
             gs_gpu_plan_texture(plan, t->width, t->height, 0, psm);
             *tex = t->tex;
             return 0;
         }
-        stale = t;
     }
-    size_t size = (size_t)width * height * 4;
-    uint8_t *rgba = malloc(size);
+    /* The game streams textures through the same GS memory: one that was there
+     * before, and is again, needs no decoding. */
+    struct gs_gpu_blocks data = gs_gpu_block_range(GS_FIELD(p->tex0, 0, 14), tbw, psm, 0, width, height);
+    struct gs_gpu_blocks clut = clut_blocks(p, psm);
+    uint64_t hash = texture_hash(gpu, p, psm, width, height);
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        struct texture_entry *t = &gpu->textures[i];
+        if (t->used && t->hash == hash && memcmp(&t->key, &key, sizeof(key)) == 0) {
+            t->stale = 0;
+            gs_gpu_plan_texture(plan, t->width, t->height, 0, psm);
+            *tex = t->tex;
+            return 0;
+        }
+    }
+    uint8_t *rgba = malloc((size_t)width * height * 4);
     if (!rgba || gs_decode_texture(gpu->vram, &key, rgba) != 0) {
         free(rgba);
         gpu->stats.bad_textures++;
         return -1;
     }
-    /* A transfer elsewhere in GS memory leaves most textures as they were: keep those. */
-    if (stale && memcmp(stale->pixels, rgba, size) == 0) {
-        free(rgba);
-        stale->generation = gpu->generation;
-        gs_gpu_plan_texture(plan, stale->width, stale->height, 0, psm);
-        *tex = stale->tex;
-        return 0;
-    }
     SDL_GPUTexture *t = make_texture(gpu, COLOUR_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
-    if (!t || queue_upload(gpu, t, 0, 0, width, height, 4, rgba) != 0) {
-        free(rgba);
+    int failed = !t || queue_upload(gpu, t, 0, 0, width, height, 4, rgba) != 0;
+    free(rgba);
+    if (failed) {
         SDL_ReleaseGPUTexture(gpu->device, t);
         return -1;
     }
     gpu->stats.textures++;
-    struct texture_entry *e = stale;
-    if (!e) {
-        e = &gpu->textures[gpu->next_texture];
-        gpu->next_texture = (gpu->next_texture + 1) % MAX_TEXTURES;
-    }
+    struct texture_entry *e = &gpu->textures[gpu->next_texture];
+    gpu->next_texture = (gpu->next_texture + 1) % MAX_TEXTURES;
     release_later(gpu, e->tex); /* recorded draws may still use it */
-    free(e->pixels);
     e->used = 1;
     e->key = key;
-    e->generation = gpu->generation;
+    e->stale = 0;
+    e->data = data;
+    e->clut = clut;
+    e->hash = hash;
     e->width = width;
     e->height = height;
     e->tex = t;
-    e->pixels = rgba;
     gs_gpu_plan_texture(plan, width, height, 0, psm);
     *tex = t;
     return 0;
@@ -752,7 +813,13 @@ void gs_gpu_draw(struct gs_gpu *gpu, const struct gs_batch *batch)
 
 void gs_gpu_transfer(struct gs_gpu *gpu, const struct gs_transfer *tr)
 {
-    gpu->generation++;
+    struct gs_gpu_blocks written = gs_gpu_block_range(tr->dbp, tr->dbw, tr->dpsm, tr->y, tr->x + tr->w, tr->h);
+
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        struct texture_entry *t = &gpu->textures[i];
+        if (t->used && (gs_gpu_blocks_overlap(written, t->data) || gs_gpu_blocks_overlap(written, t->clut)))
+            t->stale = 1;
+    }
     /* An upload over a target replaces what the target shows there. */
     for (int i = 0; i < MAX_TARGETS; i++) {
         struct target *rt = &gpu->colour[i];

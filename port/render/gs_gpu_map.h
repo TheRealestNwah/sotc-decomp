@@ -163,6 +163,19 @@ void gs_gpu_vertices(const struct gs_pipe *p, const struct gs_vertex *in, uint32
 uint8_t gs_gpu_alpha_encode(uint32_t a);
 uint8_t gs_gpu_alpha_decode(uint8_t stored);
 
+/* GS memory blocks (256 bytes) [first, end). */
+struct gs_gpu_blocks {
+    uint32_t first, end;
+};
+
+/*
+ * The blocks a rectangle of a buffer may touch: the whole pages of rows y to
+ * y + height - 1, `width` pixels from the buffer's left edge. Errs on the
+ * large side, and gives all of memory when the range would wrap.
+ */
+struct gs_gpu_blocks gs_gpu_block_range(uint32_t bp, uint32_t bw, unsigned psm, int y, int width, int height);
+int gs_gpu_blocks_overlap(struct gs_gpu_blocks a, struct gs_gpu_blocks b);
+
 /* Bits of depth for a ZBUF storage mode (32, 24 or 16). */
 unsigned gs_gpu_depth_bits(unsigned zpsm);
 

@@ -118,7 +118,7 @@ only with `-DSOTC_PORT_SDL=ON` (library `sotc_render_gpu`); its SDL-free half,
   target and one depth texture per depth buffer, keyed by base page and width,
   1024 lines tall and loaded from GS memory on first use (depth through a
   full-screen pass that writes `SV_Depth`). Textures, CLUT lookups included,
-  are decoded on the CPU by `gs_vram.c` and cached until the next transfer.
+  are decoded on the CPU by `gs_vram.c` and cached.
   A texture whose base matches a target samples that target; one being drawn
   into is copied first (a snapshot), as is the target of a DATE draw.
 - **Shaders do the per-fragment GS arithmetic** in GS units, as `shade()` in
@@ -145,10 +145,11 @@ only with `-DSOTC_PORT_SDL=ON` (library `sotc_render_gpu`); its SDL-free half,
 - **Recording.** Draws are recorded and submitted at each vsync, before a
   transfer that refreshes a target, and every million vertices or 64 MiB of
   pixels; all uploads of a submission share one transfer buffer, and at most
-  two submissions are in flight. A transfer makes cached textures stale, as
-  in the reference; a stale texture is decoded again and kept when its pixels
-  didn't change, so only real changes create GPU textures (the title screen
-  makes about 180 transfers a frame, nearly all elsewhere in GS memory).
+  two submissions are in flight. A transfer makes stale only the cached
+  textures whose pages it may write. A stale texture, or one not seen under
+  its registers, is looked up by a hash of the blocks its texels and CLUT lie
+  in, and decoded only if no cached one matches: the game streams many
+  textures through the same GS memory every frame.
 
 Shaders are HLSL (`port/render/shaders/gs_draw.hlsl`), compiled ahead of time
 to DXIL by `port/render/shaders/compile_shaders.py` with the Windows SDK's
