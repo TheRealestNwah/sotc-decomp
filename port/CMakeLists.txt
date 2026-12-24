@@ -180,6 +180,9 @@ if(SOTC_PORT_SDL)
   add_library(sotc_render_gpu STATIC render/gs_gpu.c)
   target_link_libraries(sotc_render_gpu PUBLIC sotc_render SDL3::SDL3)
   target_compile_options(sotc_render_gpu PRIVATE ${SOTC_PORT_WARNINGS})
+  if(NOT SOTC_PORT_SANITIZE) # as sotc_render
+    target_compile_options(sotc_render_gpu PRIVATE $<IF:$<BOOL:${MSVC}>,/clang:-O2,-O2>)
+  endif()
 
   # SDL3 audio output for the SPU2 model, and a tool that plays notes
   # through the whole Sound chain to check it by ear.
@@ -287,7 +290,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     $<TARGET_OBJECTS:sotc_linked_game>)
   target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
   if(SOTC_PORT_SDL)
-    target_link_libraries(sotc PRIVATE sotc_platform_sdl sotc_sound_sdl)
+    target_link_libraries(sotc PRIVATE sotc_platform_sdl sotc_sound_sdl sotc_render_gpu)
     target_compile_definitions(sotc PRIVATE SOTC_PORT_SDL)
     # The game has its own libm, and SDL's objects repeat the CRT's inline
     # float functions: keep the game's, which come first.

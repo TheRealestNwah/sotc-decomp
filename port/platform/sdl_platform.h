@@ -22,6 +22,8 @@ extern "C" {
 
 typedef struct Platform Platform;
 struct SDL_Window;
+struct SDL_GPUDevice;
+struct SDL_GPUTexture;
 
 /* Opens a resizable window. Returns NULL on failure, with the reason from
  * platform_error. */
@@ -34,6 +36,11 @@ struct SDL_Window *platform_window(Platform *platform);
 /* Shows a frame of RGBA8 pixels, stretched to 4:3 and letterboxed. Returns 0,
  * or -1 with the reason from platform_error. */
 int platform_present(Platform *platform, const uint8_t *rgba, int width, int height);
+
+/* The same for a GPU texture on `device`, which claims the window; don't mix
+ * with platform_present. The device must outlive platform_close. */
+int platform_present_texture(Platform *platform, struct SDL_GPUDevice *device, struct SDL_GPUTexture *frame, int width,
+                             int height);
 
 /* The mapping input goes through; edit it to rebind. */
 PadMapping *platform_pad_mapping(Platform *platform);

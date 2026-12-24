@@ -11,6 +11,7 @@ struct Platform {
     SDL_Renderer *renderer; /* made by the first platform_present */
     SDL_Texture *texture;
     int texture_width, texture_height;
+    SDL_GPUDevice *device; /* claimed by the first platform_present_texture */
     PadMapping mapping;
     int quit;
 };
@@ -49,6 +50,8 @@ void platform_close(Platform *platform)
     if (platform->gamepad)
         SDL_CloseGamepad(platform->gamepad);
     SDL_DestroyRenderer(platform->renderer); /* and its textures */
+    if (platform->device)
+        SDL_ReleaseWindowFromGPUDevice(platform->device, platform->window);
     SDL_DestroyWindow(platform->window);
     free(platform);
     SDL_Quit();
@@ -87,6 +90,49 @@ int platform_present(Platform *platform, const uint8_t *rgba, int width, int hei
         !SDL_RenderPresent(platform->renderer))
         return -1;
     return 0;
+}
+
+int platform_present_texture(Platform *platform, SDL_GPUDevice *device, SDL_GPUTexture *frame, int width, int height)
+{
+    SDL_GPUCommandBuffer *cmd;
+    SDL_GPUTexture *screen = NULL;
+    Uint32 screen_width = 0, screen_height = 0;
+
+    if (!platform->device) {
+        if (!SDL_ClaimWindowForGPUDevice(device, platform->window))
+            return -1;
+        platform->device = device;
+    }
+    cmd = SDL_AcquireGPUCommandBuffer(device);
+    if (!cmd)
+        return -1;
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, platform->window, &screen, &screen_width, &screen_height)) {
+        SDL_SubmitGPUCommandBuffer(cmd);
+        return -1;
+    }
+    if (screen) { /* NULL while minimized */
+        Uint32 w = screen_width, h = screen_width * 3 / 4;
+        SDL_GPUBlitInfo blit;
+
+        if (h > screen_height) {
+            h = screen_height;
+            w = screen_height * 4 / 3;
+        }
+        SDL_zero(blit);
+        blit.source.texture = frame;
+        blit.source.w = (Uint32)width;
+        blit.source.h = (Uint32)height;
+        blit.destination.texture = screen;
+        blit.destination.x = (screen_width - w) / 2;
+        blit.destination.y = (screen_height - h) / 2;
+        blit.destination.w = w;
+        blit.destination.h = h;
+        blit.load_op = SDL_GPU_LOADOP_CLEAR; /* black bars */
+        blit.clear_color.a = 1.0f;
+        blit.filter = SDL_GPU_FILTER_LINEAR;
+        SDL_BlitGPUTexture(cmd, &blit);
+    }
+    return SDL_SubmitGPUCommandBuffer(cmd) ? 0 : -1;
 }
 
 PadMapping *platform_pad_mapping(Platform *platform)
