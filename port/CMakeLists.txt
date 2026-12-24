@@ -252,7 +252,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   foreach(module KERNEL MANAGER GAMECORE)
     list(APPEND SOTC_LINK_GENERATED "${SOTC_LINK_DIR}/${module}_data.s" "${SOTC_LINK_DIR}/${module}_map.c")
   endforeach()
-  add_library(sotc_loader STATIC EXCLUDE_FROM_ALL game/loader.c game/subthread.c)
+  add_library(sotc_loader STATIC EXCLUDE_FROM_ALL game/loader.c game/subthread.c game/handwritten.c)
   target_link_libraries(sotc_loader PRIVATE sotc_sdk)
   target_compile_options(sotc_loader PRIVATE ${SOTC_PORT_WARNINGS})
   # The Loader's matched C that Game code calls: relocating the XFF data files
@@ -375,6 +375,11 @@ if(BUILD_TESTING)
   target_include_directories(test_vu0 PRIVATE tests)
   target_compile_options(test_vu0 PRIVATE ${SOTC_PORT_WARNINGS})
   add_test(NAME test_vu0 COMMAND test_vu0)
+
+  add_executable(test_handwritten tests/test_handwritten.c game/handwritten.c)
+  target_include_directories(test_handwritten PRIVATE tests)
+  target_compile_options(test_handwritten PRIVATE ${SOTC_PORT_WARNINGS})
+  add_test(NAME test_handwritten COMMAND test_handwritten)
 
   add_executable(test_vu0_gpr tests/test_vu0_gpr.c)
   target_link_libraries(test_vu0_gpr PRIVATE sotc_vu0)
