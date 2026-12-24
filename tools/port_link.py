@@ -75,6 +75,15 @@ def aliases(labelled_uses: set[str], labelled_defs: set[str], prefix: str) -> li
     return [f'#pragma comment(linker, "/alternatename:{a}={b}")' for a, b in pairs]
 
 
+def clashes(name: str, xff: bytes, taken: set[str]) -> list[str]:
+    """Names in `taken` (defined outside the module's C) that the module's data
+    would bind: its C would silently get the other definition."""
+    asm = module_data.generate(name, xff, taken)[0]
+    return sorted(
+        line.split()[1].rstrip(",") for line in asm.splitlines() if line.startswith(".set ")
+    )
+
+
 def data_symbols(xff: bytes) -> set[str]:
     """Names the module defines outside `.text`."""
     module = parse(xff)
@@ -366,6 +375,8 @@ def main() -> int:
     libs = nm([f for f in files if f.endswith((".lib", ".a"))])[0]
     defined_symbols, wanted = nm([f for f in files if not f.endswith((".lib", ".a"))])
     symbols = (defined_symbols | libs, wanted)
+    host = [f for f in files if "/src/xff/" not in Path(f).as_posix()]
+    foreign = {s.removeprefix(args.symbol_prefix) for s in nm(host)[0]}
     libs_c = {s[len(args.symbol_prefix) :] for s in libs if s.startswith(args.symbol_prefix)}
     if args.symbol_prefix:
         defined, labelled_defs = c_names(symbols[0], args.symbol_prefix)
@@ -406,6 +417,9 @@ def main() -> int:
     bound: set[str] = set()
     pointed: set[str] = set()
     for name, xff in xffs.items():
+        own = module_data.c_identifiers((module_data.ROOT / "src" / "xff" / name).glob("*.c"))
+        if found_clashes := clashes(name, xff, foreign & own):
+            raise SystemExit(f"{name}: also defined outside the module: {found_clashes}")
         # A name two modules define is bound to the first one's.
         asm, c = module_data.generate(name, xff, used - bound, args.symbol_prefix, floats)
         (args.out / f"{name}_data.s").write_text(asm, encoding="latin-1", newline="\n")
