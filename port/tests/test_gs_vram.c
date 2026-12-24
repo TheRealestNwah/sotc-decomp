@@ -57,6 +57,48 @@ static void check_roundtrip(uint8_t *vram, unsigned psm)
     CHECK(ok);
 }
 
+/* A decoded texture is what reading it pixel by pixel gives, whatever its size
+ * and place: indices go through the CLUT, direct colours through TEXA. */
+static void check_decode(uint8_t *vram, unsigned psm)
+{
+    static uint8_t rgba[256 * 128 * 4], clut_rgba[256 * 4];
+    uint32_t s = 7 * psm + 1;
+    for (size_t i = 0; i < GS_VRAM_SIZE; i++)
+        vram[i] = (uint8_t)next_random(&s);
+    int indexed = gs_psm_bpp(psm) <= 8;
+    /* TEX0: CLUT at 0x3000; a CT32 CLUT, CSM1. */
+    for (unsigned tw = 2; tw <= 8; tw += 3)
+        for (unsigned th = 2; th <= 7; th += 5)
+            for (uint32_t tbp = 0x100; tbp <= 0x121; tbp += 0x21) {
+                uint32_t tbw = tw > 6 ? 4 : 2;
+                struct gs_tex_regs regs = { tbp | (uint64_t)tbw << 14 | (uint64_t)psm << 20 | (uint64_t)tw << 26 |
+                        (uint64_t)th << 30 | 0x3000ull << 37,
+                    0x7Full << 32, 0 };
+                int w, h, ok = 1;
+                gs_tex_size(regs.tex0, &w, &h);
+                CHECK_EQ(gs_decode_texture(vram, &regs, rgba), 0);
+                if (indexed) { /* the CLUT itself, decoded as a 16x16 CT32 texture */
+                    struct gs_tex_regs pal = { 0x3000 | 1ull << 14 | 4ull << 26 | 4ull << 30, 0, 0 };
+                    CHECK_EQ(gs_decode_texture(vram, &pal, clut_rgba), 0);
+                }
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) {
+                        uint32_t v = gs_vram_read(vram, tbp, tbw, psm, x, y), want, got;
+                        if (indexed) { /* CSM1 swaps index bits 3 and 4 */
+                            unsigned p = (v & 0xE7) | ((v & 0x08) << 1) | ((v & 0x10) >> 1);
+                            memcpy(&want, clut_rgba + p * 4, 4);
+                        } else {
+                            want = gs_color_to_rgba(psm, v, regs.texa);
+                        }
+                        memcpy(&got, rgba + ((size_t)y * (size_t)w + (size_t)x) * 4, 4);
+                        ok &= want == got;
+                    }
+                if (!ok)
+                    fprintf(stderr, "decode differs for psm 0x%02X, %dx%d at 0x%X\n", psm, w, h, (unsigned)tbp);
+                CHECK(ok);
+            }
+}
+
 int main(void)
 {
     uint8_t *vram = calloc(1, GS_VRAM_SIZE);
@@ -94,6 +136,11 @@ int main(void)
         GS_PSMT4HH, GS_PSMZ32, GS_PSMZ24, GS_PSMZ16, GS_PSMZ16S };
     for (size_t i = 0; i < sizeof(psms) / sizeof(psms[0]); i++)
         check_roundtrip(vram, psms[i]);
+
+    unsigned textures[] = { GS_PSMCT32, GS_PSMCT24, GS_PSMCT16, GS_PSMCT16S, GS_PSMT8, GS_PSMT4, GS_PSMT8H,
+        GS_PSMT4HL, GS_PSMT4HH };
+    for (size_t i = 0; i < sizeof(textures) / sizeof(textures[0]); i++)
+        check_decode(vram, textures[i]);
 
     /* Writes leave the bits of a word they don't own alone. */
     memset(vram, 0, GS_VRAM_SIZE);
