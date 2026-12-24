@@ -244,8 +244,29 @@ static void test_custom_mapping(void)
     CHECK_EQ(s.ry, 0x80);
 }
 
+/* A recorded port is the report from its third byte on. */
+static void test_recording(void)
+{
+    Ps2PadState in, out;
+    uint8_t report[PAD_REPORT_SIZE];
+
+    pad_neutral(&in);
+    in.buttons = PAD_DOWN | PAD_CROSS;
+    in.rx = 1;
+    in.ry = 2;
+    in.lx = 3;
+    in.ly = 4;
+    in.pressure[PAD_PRESSURE_CROSS] = 0xFF;
+    pad_report(&in, report);
+    pad_from_recording(report + 2, &out);
+    CHECK_EQ(out.buttons, in.buttons);
+    CHECK(out.rx == 1 && out.ry == 2 && out.lx == 3 && out.ly == 4);
+    CHECK(!memcmp(out.pressure, in.pressure, sizeof(in.pressure)));
+}
+
 int main(void)
 {
+    test_recording();
     pad_mapping_default(&map);
     test_neutral();
     test_gamepad_buttons();

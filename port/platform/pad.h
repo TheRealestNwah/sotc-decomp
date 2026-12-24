@@ -79,6 +79,15 @@ void pad_report(const Ps2PadState *state, uint8_t out[PAD_REPORT_SIZE]);
 /* The state of a pad with nothing held. */
 void pad_neutral(Ps2PadState *state);
 
+/* A PCSX2 Input Recording (.p2m2, version 1; tools/p2m2.py): a header, then
+ * one frame per vsync of two ports. A port is the report's bytes without its
+ * status and id: buttons (active-low), sticks, pressures. */
+#define PAD_RECORDING_HEADER 570
+#define PAD_RECORDING_PORT 18
+#define PAD_RECORDING_FRAME (2 * PAD_RECORDING_PORT)
+
+void pad_from_recording(const uint8_t port[PAD_RECORDING_PORT], Ps2PadState *out);
+
 /* Host gamepad, in SDL3's numbering. */
 enum {
     HOST_BUTTON_SOUTH,
