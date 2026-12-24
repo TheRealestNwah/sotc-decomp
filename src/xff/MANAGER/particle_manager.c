@@ -166,7 +166,13 @@ extern int CollisionPlaneJudgeCallbackParticle();
 extern int ClipCollisionDirectCallBack(void *, void *, void *, int, int (*)(), int, int, int (*)(), void *);
 extern void AddCollisionDB(void *, int, int, Vec4 *, Vec4 *, float);
 extern int CheckCollisionFinderAlive(void *);
+#ifdef TARGET_PC
+/* It takes a pointer: the port's compiler would copy the vector onto the stack. */
+extern int ClipCollisionDirect(void *, int, V4 *, int);
+#define ClipCollisionDirect(out, from, v, group) ClipCollisionDirect(out, from, &(v), group)
+#else
 extern int ClipCollisionDirect(void *, int, V4, int);
+#endif
 extern int ClipCollisionFinder(void *, void *, void *, void *);
 extern int ClipCollisionVariableXZSurfaceNoBottomCheck(void *, void *, void *, int);
 extern void CopyCollisionFinder(char *, char *);

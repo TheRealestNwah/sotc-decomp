@@ -11,6 +11,7 @@ from tools.port_link import (
     coff_statics,
     externalize,
     import_block,
+    module_names,
     read_nm,
     same_address,
     signatures,
@@ -102,3 +103,8 @@ def test_names_defined_outside_a_module_clash_with_its_data():
     xff = write(module)
     name = f"B_{section_bases(xff)[module.index_of('.bss')] + 8:08X}"
     assert clashes("TEST", xff, {name, "unrelated"}) == [name]
+
+
+def test_address_names_bind_only_where_the_module_uses_them():
+    used = {"D_0007DBA0", "B_00001000", "gcGlobalVar"}
+    assert module_names(used, {"B_00001000"}) == {"B_00001000", "gcGlobalVar"}

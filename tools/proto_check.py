@@ -252,6 +252,10 @@ def find_clang() -> str | None:
 def compile_ir(clang: str, path: Path) -> tuple[str, str | None]:
     """(IR, error) for one file, with the port's flags."""
     target = ["-target", "i686-pc-windows-msvc"] if os.name == "nt" else ["-m32"]
+    if os.name == "nt" and "src" in path.parts:
+        # As the port builds Game code: this target passes a struct by value
+        # on the stack where the MSVC one hands over a pointer.
+        target = ["-target", "i686-pc-windows-gnu", "-mno-ms-bitfields", "-fms-extensions"]
     port = ROOT / "port"
     includes = [ROOT / "include", port, path.parent]
     includes += [port / d for d in ("vu0", "sdk", "runtime", "render", "sound", "disc", "platform")]

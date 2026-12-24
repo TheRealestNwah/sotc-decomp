@@ -534,7 +534,13 @@ extern float iosGetCosf(float);
 extern char *GAMEUTIL_get_motion_kind(void *);
 extern int GAMEUTIL_get_character_type(void *);
 extern void GAMEUTIL_get_1p_left_analog_input(float *, float *);
+#ifdef TARGET_PC
+/* It takes a pointer: the port's compiler would copy the struct onto the stack. */
+extern void reset_double_spring_interp_cntrl3D(char *, float *);
+#define reset_double_spring_interp_cntrl3D(s, v) reset_double_spring_interp_cntrl3D(s, &(v).x)
+#else
 extern void reset_double_spring_interp_cntrl3D(char *, VecXYIW);
+#endif
 extern int InitCollisionFinder(void *, void *, int);
 extern void reset_camera_collision_data_except_slide_move_ratio(void *);
 extern int is_camera_target_debug_move(void *);
