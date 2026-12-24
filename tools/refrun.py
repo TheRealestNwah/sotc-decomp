@@ -509,7 +509,10 @@ def _cmd_record(args) -> int:
         manifest["recorded"] = record(pine, run, args.map, load_modules(), max_frames=args.frames)
     inputs = run / "inputs.p2m2"
     if inputs.is_file():
-        manifest["input_frames"] = len(p2m2.parse(inputs.read_bytes()).frames)
+        try:
+            manifest["input_frames"] = len(p2m2.parse(inputs.read_bytes()).frames)
+        except PermissionError:  # PCSX2 keeps the recording open while it replays
+            print(f"{inputs.name} is held open; run.json has no input_frames.", file=sys.stderr)
     (run / "run.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     r = manifest["recorded"]
     print(f"{r['frames']} frames, {r['skipped']} skipped, {r['torn']} retries exhausted.")

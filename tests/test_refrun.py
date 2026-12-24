@@ -211,3 +211,32 @@ def test_sha1_tree_covers_names_and_contents(tmp_path):
     first = refrun.sha1_tree(tmp_path / "card")
     (tmp_path / "card" / "a").rename(tmp_path / "card" / "b")
     assert refrun.sha1_tree(tmp_path / "card") != first
+
+
+def test_record_keeps_manifest_when_pcsx2_holds_the_recording(tmp_path, monkeypatch):
+    class Game:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def version(self):
+            return "PCSX2"
+
+        game_id = title = version
+
+    def locked(self):
+        raise PermissionError(self)
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "inputs.p2m2").write_bytes(b"")
+    stats = {"frames": 1, "skipped": 0, "torn": 0}
+    monkeypatch.setattr(refrun, "_connect", lambda _: Game())
+    monkeypatch.setattr(refrun, "record", lambda *a, **k: stats)
+    monkeypatch.setattr(refrun, "load_modules", dict)
+    monkeypatch.setattr(refrun.Path, "read_bytes", locked, raising=True)
+    monkeypatch.setattr(refrun, "sha1_file", lambda _: "0")
+    assert refrun.main(["record", str(run), "--map", str(write_map(tmp_path))]) == 0
+    assert json.loads((run / "run.json").read_text(encoding="utf-8"))["recorded"] == stats
