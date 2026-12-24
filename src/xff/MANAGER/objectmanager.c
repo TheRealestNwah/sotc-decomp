@@ -460,7 +460,12 @@ extern void *CreateScriptAnimationObj(int, int, void *);
 #else
 extern void *CreateScriptAnimationObj(int, int, AnimationParam);
 #endif
+#ifdef TARGET_PC
+extern unsigned char *CreateLightObj(void *, int, void *);
+#define CreateLightObj(heap, extra, def) CreateLightObj(heap, extra, &(def))
+#else
 extern PS2_VOID(unsigned char *) CreateLightObj(void *, int, LightDefinition);
+#endif
 #ifdef TARGET_PC
 extern void *CreateScriptSpriteObj(void *, int, void *);
 #define CreateScriptSpriteObj(heap, extra, def) \
@@ -475,7 +480,12 @@ extern void *CreateScriptSpriteMenuObj(void *, int, void *);
 #else
 extern void *CreateScriptSpriteMenuObj(void *, int, SpriteMenuDef);
 #endif
+#ifdef TARGET_PC
+extern void *CreateAmbientLightObj(void *, int, void *);
+#define CreateAmbientLightObj(heap, extra, def) CreateAmbientLightObj(heap, extra, &(def))
+#else
 extern void *CreateAmbientLightObj(void *, int, AmbientLightParam);
+#endif
 extern char *CreateGeoDispObj(void *, int, GeoDef *);
 
 static inline DldModule *dldModule(DldRef *ref)

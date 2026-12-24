@@ -38,7 +38,12 @@ extern void scrRunM(int);
 extern void iosResetCpuRapCounter(int);
 extern void *createSpecialEffectObj(void *, void *, void *);
 extern int GetStageAreaNumberByPos(void *);
+#ifdef TARGET_PC
+extern void *createEventScriptObj(void *, int, void *);
+#define createEventScriptObj(heap, extra, def) createEventScriptObj(heap, extra, &(def))
+#else
 extern void *createEventScriptObj(void *, int, EventArg);
+#endif
 extern void *_isysCreateObj(void *, int, int, int, void *, int);
 extern void delISysPathObj();
 extern int initISysPathObj(void *, void *, void *, int);
