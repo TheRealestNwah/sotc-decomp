@@ -3,8 +3,8 @@
  *
  * Built only with -DSOTC_PORT_SDL=ON. One window and one pad: the first
  * gamepad connected (the next one takes over if it is removed) combined
- * with the keyboard through pad_map. Drawing is left to the caller; the
- * SDL_GPU backend for the Render translator comes next.
+ * with the keyboard through pad_map. The caller draws; platform_present puts a
+ * CPU frame in the window.
  */
 #ifndef SOTC_PORT_SDL_PLATFORM_H
 #define SOTC_PORT_SDL_PLATFORM_H
@@ -30,6 +30,10 @@ void platform_close(Platform *platform);
 const char *platform_error(void);
 
 struct SDL_Window *platform_window(Platform *platform);
+
+/* Shows a frame of RGBA8 pixels, stretched to 4:3 and letterboxed. Returns 0,
+ * or -1 with the reason from platform_error. */
+int platform_present(Platform *platform, const uint8_t *rgba, int width, int height);
 
 /* The mapping input goes through; edit it to rebind. */
 PadMapping *platform_pad_mapping(Platform *platform);

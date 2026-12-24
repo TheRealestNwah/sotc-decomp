@@ -8,6 +8,9 @@
 struct Platform {
     SDL_Window *window;
     SDL_Gamepad *gamepad;
+    SDL_Renderer *renderer; /* made by the first platform_present */
+    SDL_Texture *texture;
+    int texture_width, texture_height;
     PadMapping mapping;
     int quit;
 };
@@ -45,6 +48,7 @@ void platform_close(Platform *platform)
         return;
     if (platform->gamepad)
         SDL_CloseGamepad(platform->gamepad);
+    SDL_DestroyRenderer(platform->renderer); /* and its textures */
     SDL_DestroyWindow(platform->window);
     free(platform);
     SDL_Quit();
@@ -58,6 +62,31 @@ const char *platform_error(void)
 SDL_Window *platform_window(Platform *platform)
 {
     return platform->window;
+}
+
+int platform_present(Platform *platform, const uint8_t *rgba, int width, int height)
+{
+    if (!platform->renderer) {
+        platform->renderer = SDL_CreateRenderer(platform->window, NULL);
+        if (!platform->renderer ||
+            !SDL_SetRenderLogicalPresentation(platform->renderer, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX))
+            return -1;
+    }
+    if (!platform->texture || width != platform->texture_width || height != platform->texture_height) {
+        SDL_DestroyTexture(platform->texture);
+        platform->texture = SDL_CreateTexture(platform->renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                              width, height);
+        if (!platform->texture || !SDL_SetTextureBlendMode(platform->texture, SDL_BLENDMODE_NONE))
+            return -1;
+        platform->texture_width = width;
+        platform->texture_height = height;
+    }
+    if (!SDL_UpdateTexture(platform->texture, NULL, rgba, width * 4) ||
+        !SDL_SetRenderDrawColor(platform->renderer, 0, 0, 0, 255) || !SDL_RenderClear(platform->renderer) ||
+        !SDL_RenderTexture(platform->renderer, platform->texture, NULL, NULL) ||
+        !SDL_RenderPresent(platform->renderer))
+        return -1;
+    return 0;
 }
 
 PadMapping *platform_pad_mapping(Platform *platform)

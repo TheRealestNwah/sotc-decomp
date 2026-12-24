@@ -112,7 +112,8 @@ byte-for-byte `ninja check`.
 - [x] The port's main program: start the Game code directly (no module loader,
   IOP reboot or exception screen), with the adapters in `port/sdk/`.
 - [ ] A window, audio output and input from the host (the frame is drawn by the
-  CPU reference backend; `--screenshot` saves it).
+  CPU reference backend; `--screenshot` saves it). `sotc` built with
+  `SOTC_PORT_SDL` has all three; sound and controls still need a check by hand.
 - [ ] Owner records the boot-to-title Reference run (can happen during A and B).
 - [ ] Fix until the run agrees. Original bugs are fixed only where they crash or
   break the port; the rest keep behaving as they did.
