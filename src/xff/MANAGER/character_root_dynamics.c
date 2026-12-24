@@ -3304,7 +3304,7 @@ void charrootdyn_updateParentPointGPInfo(char *o)
             gp = (char *)hit;
     }
     plane = GetGeometryPointerSurfacePlane(gp);
-    GetGeometryPointerSurfaceAttribute(&attr, gp);
+    STORE_LOW64(GetGeometryPointerSurfaceAttribute, attr, gp);
     ((Character *)o)->attribute = attr;
     ((Character *)o)->attributeCopy = attr;
     ((Character *)o)->slope = GetPlaneSlopeDegree(plane);
@@ -3434,7 +3434,7 @@ int GetCharaVCollisionStatus(char *c)
             Vec4 dir;
 
             setFindFlag(c, &hit);
-            GetGeometryPointerSurfaceAttribute(&attr, &hit);
+            STORE_LOW64(GetGeometryPointerSurfaceAttribute, attr, &hit);
             *(EE_LONG *)(c + 0xF40) = attr;
             slope = GetGeometryPointerSurfaceSlopeDegree(&hit, &(*(Vec4 *)&ZeroVector));
             *(float *)(c + 0xF48) = dist;
@@ -4064,7 +4064,7 @@ void charrootdyn_setLandingStatus(void *obj, void *gp, float scale)
     plane = GetGeometryPointerSurfacePlane(gp);
     {
         long long attr;
-        GetGeometryPointerSurfaceAttribute(&attr, gp);
+        STORE_LOW64(GetGeometryPointerSurfaceAttribute, attr, gp);
         *(long long *)(c + 0x698) = *(long long *)(c + 0x690) = attr;
     }
     ((Character *)c)->slope = GetPlaneSlopeDegree(plane);
@@ -5900,7 +5900,7 @@ void charrootdyn_setVColFindFlag(char *p, void *gp, float f)
     AddTwoWayLinkNext(GetLayoutClass(GetGeometryPointerObject(gp)) + 0x118, (Link *)(p + 0xF30));
     CopyGeometryPointer(p + 0xEF0, gp);
     *(int *)(p + 0xF3C) = 1;
-    GetGeometryPointerSurfaceAttribute(&attr, gp);
+    STORE_LOW64(GetGeometryPointerSurfaceAttribute, attr, gp);
     *(EE_LONG *)(p + 0xF40) = attr;
     slope = GetGeometryPointerSurfaceSlopeDegree(gp, &ZeroVector);
     *(float *)(p + 0xF48) = f;

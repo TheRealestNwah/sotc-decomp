@@ -1467,7 +1467,7 @@ void GetControlCheckStatusFromGP(ControlCheckStatus *status, char *gp)
     if (gp == 0)
         return;
     if (CheckLegalCollisionGP(gp)) {
-        GetGeometryPointerSurfaceAttribute(&attribute, gp);
+        STORE_LOW64(GetGeometryPointerSurfaceAttribute, attribute, gp);
         status->surface.valid = 1;
         status->surface.attribute = attribute;
         status->surface.slope = GetGeometryPointerSurfaceSlopeDegree(gp, &ZeroVector);
