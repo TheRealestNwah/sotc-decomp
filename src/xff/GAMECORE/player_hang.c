@@ -440,8 +440,16 @@ ScriptCtrlDef *tryToCheckCollision6Dir(void *geo, Vec4 *pos, Vec4 *vec, char *wo
 static int hangSurfaceKind(void *geo, char *obj, int check)
 {
     char pos[0x10] __attribute__((aligned(16)));
+#ifdef TARGET_PC
+    /* One buffer, as the PS2's frame laid them out: the wall query writes past
+     * the probe into the geometry pointer after it. */
+    struct { Probe probe; char hit[0x60]; } found __attribute__((aligned(16)));
+#define probe found.probe
+#define hit found.hit
+#else
     Probe probe __attribute__((aligned(16)));
     char hit[0x60] __attribute__((aligned(16)));
+#endif
     int flag = 0;
     int s0, s2, v;
 
@@ -470,6 +478,10 @@ two:
 done:
     return flag;
 }
+#ifdef TARGET_PC
+#undef probe
+#undef hit
+#endif
 
 /* Reuse flags for the surface classification so ret gets a separate copy. */
 static int checkHangBoneRay(HangDef *cfg0, void *geoA, void *geoB, int flags, void *obj)
