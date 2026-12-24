@@ -107,6 +107,10 @@ static void test_vectors(void)
     CHECK(iosGetRandom() == first);
 }
 
+/* The files under test call sqrtf, which the UCRT only has as an inline and
+ * this program links no CRT: taking its address gives them a definition. */
+float (*const kernel_crt[])(float) = {sqrtf};
+
 int main(void)
 {
     test_mmi();
