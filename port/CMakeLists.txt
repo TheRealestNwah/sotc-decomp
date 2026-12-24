@@ -149,6 +149,18 @@ add_library(sotc_platform STATIC platform/pad.c)
 target_include_directories(sotc_platform PUBLIC platform)
 target_compile_options(sotc_platform PRIVATE ${SOTC_PORT_WARNINGS})
 
+# The port's own libraries are on every frame's path: optimized, as the
+# renderer and VU1 are.
+function(sotc_optimize)
+  if(NOT SOTC_PORT_SANITIZE)
+    foreach(lib ${ARGN})
+      # no errno from math: sqrtf stays an instruction (test_kernel_port links no CRT)
+      target_compile_options(${lib} PRIVATE $<IF:$<BOOL:${MSVC}>,/clang:-O2,-O2> $<IF:$<BOOL:${MSVC}>,/clang:-fno-math-errno,-fno-math-errno>)
+    endforeach()
+  endif()
+endfunction()
+sotc_optimize(sotc_sdk sotc_vu0 sotc_runtime sotc_disc sotc_sound sotc_platform)
+
 # SDL3 window, frame loop and input (ADR 0009). Off by default so the
 # port builds offline and CI's tests need no SDL; see CLAUDE.md.
 if(SOTC_PORT_SDL)
@@ -275,6 +287,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   foreach(lib sotc_loader sotc_loader_c)
     target_compile_options(${lib} PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/game/loader_names.h")
   endforeach()
+  sotc_optimize(sotc_loader)
   set(SOTC_LINK_LIBS sotc_loader_c sotc_loader sotc_sdk sotc_vu0 sotc_disc sotc_runtime sotc_sound sotc_render sotc_platform sotc_vu1)
   set(SOTC_LINK_INPUTS "$<TARGET_OBJECTS:sotc_linked_game>")
   foreach(lib ${SOTC_LINK_LIBS})
