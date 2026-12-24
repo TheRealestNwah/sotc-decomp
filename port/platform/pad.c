@@ -41,6 +41,16 @@ void pad_report(const Ps2PadState *state, uint8_t out[PAD_REPORT_SIZE])
     memcpy(out + 8, state->pressure, PAD_PRESSURE_COUNT);
 }
 
+void pad_from_recording(const uint8_t port[PAD_RECORDING_PORT], Ps2PadState *out)
+{
+    out->buttons = (uint16_t)~(port[0] | port[1] << 8);
+    out->rx = port[2];
+    out->ry = port[3];
+    out->lx = port[4];
+    out->ly = port[5];
+    memcpy(out->pressure, port + 6, PAD_PRESSURE_COUNT);
+}
+
 static void bind(PadMapping *map, int scancode, PadTargetKind kind, unsigned int target)
 {
     if (map->key_count < PAD_MAX_KEY_BINDINGS) {

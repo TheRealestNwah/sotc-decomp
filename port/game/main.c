@@ -231,10 +231,33 @@ struct run {
     FILE *state; /* --state: a Reference run's state.jsonl */
     int state_frame;
     Ps2PadState pad;
+    uint8_t *pads; /* --pads: an Input Recording to replay, frame for frame */
+    unsigned long pad_frames;
 #ifdef SOTC_PORT_SDL
     Platform *window;
 #endif
 };
+
+/* A version 1 .p2m2 file and the number of frames it holds, or NULL. */
+static uint8_t *read_recording(const char *path, unsigned long *frames)
+{
+    FILE *f = fopen(path, "rb");
+    uint8_t *data = NULL;
+    long size = -1;
+
+    if (f && !fseek(f, 0, SEEK_END))
+        size = ftell(f);
+    if (size >= PAD_RECORDING_HEADER && !fseek(f, 0, SEEK_SET) && (data = malloc((size_t)size)) &&
+        (fread(data, 1, (size_t)size, f) != (size_t)size || data[0] != 1)) {
+        free(data);
+        data = NULL;
+    }
+    if (f)
+        fclose(f);
+    if (data)
+        *frames = (unsigned long)(size - PAD_RECORDING_HEADER) / PAD_RECORDING_FRAME;
+    return data;
+}
 
 /* The fields of the boot-to-title Reference run (config/refrun/state.toml),
  * once per vsync count, for tools/refrun.py diff. */
@@ -274,6 +297,12 @@ static int step(void *user, const Ps2PadState *host)
     }
     if (r->walk && r->i >= r->walk) /* holds the left stick down */
         r->pad.ly = 0xFF; /* toward the camera: the altar is ahead at the start */
+    if (r->pads) { /* port 1 of the recording; nothing held after its end */
+        if (r->i < r->pad_frames)
+            pad_from_recording(r->pads + PAD_RECORDING_HEADER + r->i * PAD_RECORDING_FRAME, &r->pad);
+        else
+            pad_neutral(&r->pad);
+    }
     sdk_pad_set(0, &r->pad);
     ee_kernel_run();
     if (r->state)
@@ -324,6 +353,11 @@ int main(int argc, char **argv)
                 fprintf(stderr, "can't write %s\n", argv[i + 1]);
                 return 1;
             }
+        } else if (!strcmp(argv[i], "--pads")) {
+            if (!(r.pads = read_recording(argv[i + 1], &r.pad_frames))) {
+                fprintf(stderr, "can't read the Input Recording %s\n", argv[i + 1]);
+                return 1;
+            }
         } else if (!strcmp(argv[i], "--draw"))
             draw = strcmp(argv[i + 1], "off") != 0; /* off: faster runs without pictures */
         else if (!strcmp(argv[i], "--saves"))
@@ -338,7 +372,7 @@ int main(int argc, char **argv)
             r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
