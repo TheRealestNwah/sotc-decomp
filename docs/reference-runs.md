@@ -92,8 +92,10 @@ Per run:
 python -m tools.refrun check-disc <disc image>
 ```
 
-1. In PCSX2, **Tools > Input Recording > New**, choose "Boot", and save to
-   `refruns/<name>/inputs.p2m2`. PCSX2 boots the Disc image and starts recording.
+1. Start the game in PCSX2 (**New** is greyed out until a game is running), then
+   **Tools > Input Recording > New**, choose "Power On", save to
+   `refruns/<name>/inputs.p2m2` and fill in an author name (OK needs one).
+   PCSX2 restarts the game and records from power-on.
 2. Start the recorder, which waits for the game:
    ```
    python -m tools.refrun record refruns/<name> --disc <disc image> --bios <bios> --memcard <card> --note "new game to colossus 1"
@@ -122,7 +124,7 @@ floats are compared with per-field tolerances ([ADR 0018](adr/0018-native-floats
 | 19 | `save-load` | memory card save | save at a shrine, power off, load the save, move a few steps |
 | 20 | `menu-options` | power-on | title menu, every options screen, back out |
 
-- [ ] 1 `boot-title`
+- [x] 1 `boot-title`
 - [ ] 2 `newgame-first`
 - [ ] 3-18 `colossus-01` to `colossus-16` (one save per fight; keep the cards)
 - [ ] 19 `save-load`
