@@ -42,6 +42,15 @@ struct texture_entry {
     SDL_GPUTexture *tex;
 };
 
+/* A texture the cache no longer uses, for the next one of its size: creating
+ * one costs far more than uploading into one. */
+struct spare {
+    SDL_GPUTexture *tex;
+    int width, height;
+};
+
+#define MAX_SPARES 512
+
 struct pipeline_entry {
     struct gs_gpu_state key;
     SDL_GPUGraphicsPipeline *pipeline;
@@ -86,6 +95,10 @@ struct gs_gpu {
 
     struct target colour[MAX_TARGETS], depth[MAX_TARGETS];
     struct texture_entry textures[MAX_TEXTURES];
+    /* spares can be uploaded into at once; retired ones may be in recorded
+     * draws, which run after the uploads, so they wait for the next flush. */
+    struct spare spares[MAX_SPARES], retired[MAX_SPARES];
+    int spare_count, retired_count;
     int next_texture;
 
     /* Recorded since the last flush. */
@@ -445,6 +458,10 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
         SDL_ReleaseGPUTexture(d, gpu->colour[i].snapshot);
         SDL_ReleaseGPUTexture(d, gpu->depth[i].tex);
     }
+    for (int i = 0; i < gpu->spare_count; i++)
+        SDL_ReleaseGPUTexture(d, gpu->spares[i].tex);
+    for (int i = 0; i < gpu->retired_count; i++)
+        SDL_ReleaseGPUTexture(d, gpu->retired[i].tex);
     for (int i = 0; i < MAX_TEXTURES; i++) {
         SDL_ReleaseGPUTexture(d, gpu->textures[i].tex);
     }
@@ -647,6 +664,42 @@ static uint64_t texture_hash(const struct gs_gpu *gpu, const struct gs_pipe *p, 
     return hash_rect(gpu->vram, cbp, cbw, cpsm, (int)cou * 16, (int)cov, 256, 1, h);
 }
 
+/* A texture for the cache: a spare of this size, or a new one. */
+static SDL_GPUTexture *cache_texture(struct gs_gpu *gpu, int width, int height)
+{
+    for (int i = gpu->spare_count - 1; i >= 0; i--)
+        if (gpu->spares[i].width == width && gpu->spares[i].height == height) {
+            SDL_GPUTexture *t = gpu->spares[i].tex;
+            gpu->spares[i] = gpu->spares[--gpu->spare_count];
+            return t;
+        }
+    return make_texture(gpu, COLOUR_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+}
+
+static void retire(struct gs_gpu *gpu, SDL_GPUTexture *tex, int width, int height)
+{
+    if (!tex)
+        return;
+    if (gpu->retired_count < MAX_SPARES)
+        gpu->retired[gpu->retired_count++] = (struct spare){ tex, width, height };
+    else
+        release_later(gpu, tex);
+}
+
+/* After a flush: what it may have drawn with is free to upload into. When the
+ * spares are full, the oldest go first. */
+static void recycle(struct gs_gpu *gpu)
+{
+    for (int i = 0; i < gpu->retired_count; i++) {
+        if (gpu->spare_count == MAX_SPARES) {
+            SDL_ReleaseGPUTexture(gpu->device, gpu->spares[0].tex);
+            memmove(gpu->spares, gpu->spares + 1, (--gpu->spare_count) * sizeof(gpu->spares[0]));
+        }
+        gpu->spares[gpu->spare_count++] = gpu->retired[i];
+    }
+    gpu->retired_count = 0;
+}
+
 static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gpu_plan *plan, SDL_GPUTexture **tex,
     int *tex_target)
 {
@@ -703,7 +756,7 @@ static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gp
         gpu->stats.bad_textures++;
         return -1;
     }
-    SDL_GPUTexture *t = make_texture(gpu, COLOUR_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+    SDL_GPUTexture *t = cache_texture(gpu, width, height);
     int failed = !t || queue_upload(gpu, t, 0, 0, width, height, 4, rgba) != 0;
     free(rgba);
     if (failed) {
@@ -713,7 +766,7 @@ static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gp
     gpu->stats.textures++;
     struct texture_entry *e = &gpu->textures[gpu->next_texture];
     gpu->next_texture = (gpu->next_texture + 1) % MAX_TEXTURES;
-    release_later(gpu, e->tex); /* recorded draws may still use it */
+    retire(gpu, e->tex, e->width, e->height);
     e->used = 1;
     e->key = key;
     e->stale = 0;
@@ -1148,6 +1201,7 @@ int gs_gpu_flush(struct gs_gpu *gpu)
     gpu->upload_count = 0;
     gpu->staging_size = 0;
     gpu->release_count = 0;
+    recycle(gpu);
     gpu->stats.flushes++;
     return status;
 }
