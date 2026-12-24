@@ -72,4 +72,17 @@ __attribute__((noreturn)) void port_unimplemented(const char *name);
 
 #endif
 
+/* fn(&var, arg) where fn stores 16 bytes and var is 8: the Original's frame has
+ * room after it, the port's doesn't. */
+#ifdef TARGET_PC
+#define STORE_LOW64(fn, var, arg)        \
+    do {                                 \
+        long long wide_[2];              \
+        fn((void *)wide_, arg);          \
+        (var) = wide_[0];                \
+    } while (0)
+#else
+#define STORE_LOW64(fn, var, arg) fn(&(var), arg)
+#endif
+
 #endif /* PORT_H */
