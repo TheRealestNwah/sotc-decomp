@@ -50,6 +50,9 @@
 extern const ModuleData module_KERNEL, module_MANAGER, module_GAMECORE;
 extern const void *port_link_resolve(void *context, const char *name);
 extern int ioskernel(int verbose, char *version);
+extern int getVIntrCnt(void);
+extern int gpMainCallCounter;
+extern unsigned char padManagerData[];
 extern void padsysInit(void);
 extern void port_find_import_sites(const ModuleData *const *modules, int count);
 extern char __loader_version_id__[];
@@ -145,14 +148,15 @@ static SDL_GPUDevice *device;
 static struct gs_gpu *gpu;
 #endif
 
-static int start_graphics(int window)
+static int start_graphics(int window, int draw)
 {
     static struct gs_translator translator;
 
     if (gs_translator_init(&translator, NULL))
         return -1;
     gs_ref_init(&ref, translator.vram);
-    translator.sink = gs_ref_sink(&ref);
+    if (draw)
+        translator.sink = gs_ref_sink(&ref);
 #ifdef SOTC_PORT_SDL
     if (window) {
         if ((device = gs_gpu_create_device(0)) && (gpu = gs_gpu_create(device, translator.vram)))
@@ -222,11 +226,30 @@ struct run {
     unsigned long tap, every, walk;
     unsigned button;
     const char *screenshot;
+    FILE *state; /* --state: a Reference run's state.jsonl */
+    int state_frame;
     Ps2PadState pad;
 #ifdef SOTC_PORT_SDL
     Platform *window;
 #endif
 };
+
+/* The fields of the boot-to-title Reference run (config/refrun/state.toml),
+ * once per vsync count, for tools/refrun.py diff. */
+static void write_state(struct run *r)
+{
+    int frame = getVIntrCnt();
+
+    if (frame == r->state_frame)
+        return;
+    r->state_frame = frame;
+    fprintf(r->state, "{\"frame\": %d, \"fields\": {\"main_call_counter\": %u, \"pad_manager_head\": \"", frame,
+            (unsigned)gpMainCallCounter);
+    for (int i = 0; i < 64; i++)
+        fprintf(r->state, "%02x", padManagerData[i]);
+    fprintf(r->state, "\"}}\n");
+    fflush(r->state);
+}
 
 /* One field. `host` is the window's pad state, NULL without one. Returns 0
  * after the last frame. */
@@ -244,6 +267,8 @@ static int step(void *user, const Ps2PadState *host)
         r->pad.ly = 0xFF; /* toward the camera: the altar is ahead at the start */
     sdk_pad_set(0, &r->pad);
     ee_kernel_run();
+    if (r->state)
+        write_state(r);
     if (r->every && r->screenshot && r->i % r->every == 0) { /* file.ppm.<frame> */
         char path[1024];
         snprintf(path, sizeof(path), "%s.%lu", r->screenshot, r->i);
@@ -274,7 +299,7 @@ int main(int argc, char **argv)
     struct run r = {.button = PAD_CROSS};
     const char *saves = NULL;
     static char save_root[1024];
-    int window = 0;
+    int window = 0, draw = 1;
 #ifdef SOTC_PORT_SDL
     struct sdk_sg2_sdl *sound = NULL;
 #endif
@@ -285,6 +310,13 @@ int main(int argc, char **argv)
             r.frames = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--screenshot"))
             r.screenshot = argv[i + 1];
+        else if (!strcmp(argv[i], "--state")) {
+            if (!(r.state = fopen(argv[i + 1], "w"))) {
+                fprintf(stderr, "can't write %s\n", argv[i + 1]);
+                return 1;
+            }
+        } else if (!strcmp(argv[i], "--draw"))
+            draw = strcmp(argv[i + 1], "off") != 0; /* off: faster runs without pictures */
         else if (!strcmp(argv[i], "--saves"))
             saves = argv[i + 1];
         else if (!strcmp(argv[i], "--tap"))
@@ -297,7 +329,7 @@ int main(int argc, char **argv)
             r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
@@ -332,9 +364,9 @@ int main(int argc, char **argv)
 #ifdef SOTC_PORT_SDL
     if (window && !(sound = sdk_sg2_sdl_open()))
         fprintf(stderr, "no sound: can't open the audio output\n");
-    if (start_graphics(window) || (!sound && start_sound())) {
+    if (start_graphics(window, draw) || (!sound && start_sound())) {
 #else
-    if (start_graphics(window) || start_sound()) {
+    if (start_graphics(window, draw) || start_sound()) {
 #endif
         fprintf(stderr, "can't start graphics or sound\n");
         return 1;
