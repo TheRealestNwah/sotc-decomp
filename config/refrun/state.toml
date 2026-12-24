@@ -17,11 +17,52 @@ offset = 0x7D4
 type = "u32"
 
 # Frames of game time: the vsync scheduler bumps it while vschedGameTimeExec is set.
+# The boot and title sequence. These change a few times in a whole boot, so
+# when in a frame the recorder reads them doesn't matter.
+# GAMECORE's opening flow flags, its menu state (B_001885F0), and the
+# advertise demo's status.
 [[field]]
-name = "game_time"
-module = "KERNEL"
-symbol = "vschedGameTime"
+name = "op_flag"
+module = "GAMECORE"
+symbol = "opFlag"
 type = "u32"
+
+[[field]]
+name = "opflow_menu_state"
+module = "GAMECORE"
+section = ".bss"
+offset = 0x4AD0
+type = "u32"
+
+[[field]]
+name = "advertise_demo_status"
+module = "GAMECORE"
+symbol = "opflowAdvertiseDemoStat"
+type = "u32"
+
+[[field]]
+name = "title_menu_state"
+module = "GAMECORE"
+section = ".data"
+offset = 0x19C4
+type = "u32"
+
+[[field]]
+name = "title_demo_finished"
+module = "GAMECORE"
+symbol = "titleDemoFinishFlag"
+type = "u32"
+
+# The main camera's position: the camera context at .bss + 0x1C220, pos at
+# 0x140. A float, compared with a tolerance (ADR 0018).
+[[field]]
+name = "camera_position"
+module = "GAMECORE"
+section = ".bss"
+offset = 0x1C360
+type = "f32"
+count = 3
+tolerance = 1.0
 
 # Start of MANAGER's pad state, to line the Input Recording up with game frames.
 # Port 0's buttons (on, trigger, release at 0, 8, 0xC) and, at 0x56 and 0x57,

@@ -175,6 +175,26 @@ def test_diff_reports_first_divergence():
     assert refrun.diff(a, {1: a[1]}) is None  # a shorter run that agrees so far
 
 
+def test_diff_tolerances():
+    a = {1: {"p": [1.0, 2.0], "n": 3}}
+    b = {1: {"p": [1.4, 2.0], "n": 3}}
+    assert refrun.diff(a, b)["fields"] == {"p": ([1.0, 2.0], [1.4, 2.0])}
+    assert refrun.diff(a, b, tolerances={"p": 0.5, "n": 0.5}) is None
+    assert refrun.diff(a, b, tolerances={"p": 0.1})["frame"] == 1
+
+
+def test_diff_cli_reads_the_runs_tolerances(tmp_path):
+    for name, x in (("a", 1.0), ("b", 1.25)):
+        (tmp_path / name).mkdir()
+        row = {"frame": 1, "fields": {"x": x}}
+        (tmp_path / name / "state.jsonl").write_text(json.dumps(row) + "\n")
+    (tmp_path / "a" / "state.toml").write_text(
+        'schema = 1\n[frame]\nname = "f"\naddress = 0\n'
+        '[[field]]\nname = "x"\naddress = 4\ntype = "f32"\ntolerance = 0.5\n'
+    )
+    assert refrun.main(["diff", str(tmp_path / "a"), str(tmp_path / "b")]) == 0
+
+
 def test_diff_cli(tmp_path, capsys):
     for name, y in (("a", 2), ("b", 3)):
         (tmp_path / name).mkdir()

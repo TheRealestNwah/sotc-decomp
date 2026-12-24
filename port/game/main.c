@@ -51,8 +51,10 @@ extern const ModuleData module_KERNEL, module_MANAGER, module_GAMECORE;
 extern const void *port_link_resolve(void *context, const char *name);
 extern int ioskernel(int verbose, char *version);
 extern int getVIntrCnt(void);
-extern int gpMainCallCounter;
 extern unsigned char padManagerData[];
+extern unsigned int opFlag, D_0017B274;
+extern int B_001885F0, opflowAdvertiseDemoStat, titleDemoFinishFlag;
+extern char B_0019FD40[]; /* the main camera's context */
 extern void padsysInit(void);
 extern void port_find_import_sites(const ModuleData *const *modules, int count);
 extern char __loader_version_id__[];
@@ -243,8 +245,15 @@ static void write_state(struct run *r)
     if (frame == r->state_frame)
         return;
     r->state_frame = frame;
-    fprintf(r->state, "{\"frame\": %d, \"fields\": {\"main_call_counter\": %u, \"pad_manager_head\": \"", frame,
-            (unsigned)gpMainCallCounter);
+    float camera[3];
+
+    memcpy(camera, B_0019FD40 + 0x140, sizeof(camera));
+    fprintf(r->state,
+            "{\"frame\": %d, \"fields\": {\"op_flag\": %u, \"opflow_menu_state\": %u, \"advertise_demo_status\": %u, "
+            "\"title_menu_state\": %u, \"title_demo_finished\": %u, \"camera_position\": [%.9g, %.9g, %.9g], "
+            "\"pad_manager_head\": \"",
+            frame, opFlag, (unsigned)B_001885F0, (unsigned)opflowAdvertiseDemoStat, D_0017B274,
+            (unsigned)titleDemoFinishFlag, camera[0], camera[1], camera[2]);
     for (int i = 0; i < 64; i++)
         fprintf(r->state, "%02x", padManagerData[i]);
     fprintf(r->state, "\"}}\n");

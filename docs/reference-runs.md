@@ -47,7 +47,11 @@ frame key is the vsync interrupt count that `getVIntrCnt` returns
 and the Native port keeps the same counter, so both sides line rows up by it.
 Fields name a Game module symbol, a section plus offset, or an absolute address
 (the Loader is not relocated). Add fields as the port needs them; a new field
-only affects runs recorded after it.
+only affects runs recorded after it. A float field can give a `tolerance`, the
+largest difference `refrun diff` accepts (read from the recorded run's copy of
+the map); everything else must match exactly. Prefer values that change
+rarely: the recorder reads at any moment within a frame, so a value the game
+updates every frame can differ by when it was read.
 
 ## How the recorder works
 
