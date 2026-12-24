@@ -144,7 +144,8 @@ int main(int argc, char **argv)
     EeThreadParam param = {0};
     unsigned long frames = 600;
     const char *screenshot = NULL, *saves = "saves";
-    unsigned long tap = 0, every = 0;
+    unsigned long tap = 0, every = 0, walk = 0;
+    unsigned button = PAD_CROSS;
     Ps2PadState pad;
 
     setvbuf(stdout, NULL, _IONBF, 0); /* so a stop doesn't lose the log */
@@ -159,9 +160,13 @@ int main(int argc, char **argv)
             tap = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--every"))
             every = strtoul(argv[i + 1], NULL, 10);
+        else if (!strcmp(argv[i], "--walk"))
+            walk = strtoul(argv[i + 1], NULL, 10);
+        else if (!strcmp(argv[i], "--button"))
+            button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--every frames]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
@@ -187,9 +192,13 @@ int main(int argc, char **argv)
     param.initPriority = 2;
     ee_StartThread(ee_CreateThread(&param), NULL);
     for (unsigned long i = 0; i < frames; i++) {
-        if (tap) { /* presses Cross for a few frames every `tap`, to get past menus */
-            pad.buttons = i % tap < 4 ? PAD_CROSS : 0;
-            memset(pad.pressure, i % tap < 4 ? 0xFF : 0, sizeof(pad.pressure));
+        if (tap) { /* presses `button` for a few frames every `tap`, to get past menus */
+            pad.buttons = i % tap < 4 && !(walk && i >= walk) ? button : 0;
+            memset(pad.pressure, pad.buttons ? 0xFF : 0, sizeof(pad.pressure));
+            sdk_pad_set(0, &pad);
+        }
+        if (walk && i >= walk) { /* holds the left stick down */
+            pad.ly = 0xFF; /* toward the camera: the altar is ahead at the start */
             sdk_pad_set(0, &pad);
         }
         ee_kernel_run();
