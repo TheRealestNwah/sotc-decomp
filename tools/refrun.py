@@ -353,7 +353,13 @@ def record(
     log("Finding game modules in EE RAM...")
     while True:
         bases = locate_all(pine, modules)
-        missing = [n for n in modules if ".text" not in bases[n]]
+        # A base outside EE RAM means the Loader hasn't relocated that module yet.
+        missing = [
+            n
+            for n in modules
+            if ".text" not in bases[n]
+            or not all(EE_RAM[0] <= a < EE_RAM[1] for a in bases[n].values())
+        ]
         if not missing:
             break
         log(f"  waiting for {', '.join(missing)} to load")

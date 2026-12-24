@@ -24,7 +24,7 @@ the start condition, the state map's hash, frame counts and where the Loader put
 each Game module section.
 
 `state.jsonl` lines look like
-`{"frame": 1234, "fields": {"main_call_counter": 617, "pad_manager_head": "ffff7f7f..."}}`.
+`{"frame": 1234, "fields": {"game_time": 617, "pad_manager_head": "ffff7f7f..."}}`.
 Integers and floats are stored as JSON numbers (an `f32` round-trips exactly),
 `bytes` fields as hex, arrays as lists.
 
