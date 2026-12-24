@@ -5,7 +5,8 @@
  * nothing provides stops loudly (tools/port_link.py).
  *
  * Built with SOTC_PORT_SDL and run without --frames, it opens a window with
- * sound and input and runs until the window closes.
+ * sound and input and runs until the window closes, drawing on the GPU (the
+ * CPU reference backend when there is no device for it).
  */
 #include "disc_image.h"
 #include "ee_kernel.h"
@@ -24,6 +25,7 @@
 #include "sdk_sg2.h"
 #include "sdk_vif.h"
 #ifdef SOTC_PORT_SDL
+#include "gs_gpu.h"
 #include "sdk_sg2_sdl.h"
 #include "sdl_platform.h"
 #endif
@@ -88,10 +90,14 @@ static int start_sound(void)
 }
 
 /* libgraph and libdma into the Render translator, drawn by the CPU reference
- * backend. */
+ * backend, or the GPU one for a window. */
 static struct gs_ref ref;
+#ifdef SOTC_PORT_SDL
+static SDL_GPUDevice *device;
+static struct gs_gpu *gpu;
+#endif
 
-static int start_graphics(void)
+static int start_graphics(int window)
 {
     static struct gs_translator translator;
 
@@ -99,6 +105,16 @@ static int start_graphics(void)
         return -1;
     gs_ref_init(&ref, translator.vram);
     translator.sink = gs_ref_sink(&ref);
+#ifdef SOTC_PORT_SDL
+    if (window) {
+        if ((device = gs_gpu_create_device(0)) && (gpu = gs_gpu_create(device, translator.vram)))
+            translator.sink = gs_gpu_sink(gpu);
+        else
+            fprintf(stderr, "drawing on the CPU: %s\n", SDL_GetError());
+    }
+#else
+    (void)window;
+#endif
     sdk_gs_init(&translator);
     return 0;
 }
@@ -106,14 +122,22 @@ static int start_graphics(void)
 /* The last displayed frame, for looking at what the game drew. */
 static void write_ppm(const char *path)
 {
+    const uint8_t *frame = ref.frame;
+    int width = ref.frame_width, height = ref.frame_height;
+    uint8_t *read = NULL;
     FILE *f;
 
-    if (!ref.frame || !(f = fopen(path, "wb")))
-        return;
-    fprintf(f, "P6\n%d %d\n255\n", ref.frame_width, ref.frame_height);
-    for (int i = 0; i < ref.frame_width * ref.frame_height; i++)
-        fwrite(ref.frame + 4 * i, 1, 3, f);
-    fclose(f);
+#ifdef SOTC_PORT_SDL
+    if (gpu && !gs_gpu_read_frame(gpu, &read, &width, &height))
+        frame = read;
+#endif
+    if (frame && (f = fopen(path, "wb"))) {
+        fprintf(f, "P6\n%d %d\n255\n", width, height);
+        for (int i = 0; i < width * height; i++)
+            fwrite(frame + 4 * i, 1, 3, f);
+        fclose(f);
+    }
+    free(read);
 }
 
 /* The Loader calls KERNEL's entry as main(argc = 1, argv = its version). */
@@ -180,8 +204,17 @@ static int step(void *user, const Ps2PadState *host)
     ee_kernel_advance_time(FRAME_USEC);
     vsync();
 #ifdef SOTC_PORT_SDL
-    if (r->window && ref.frame && platform_present(r->window, ref.frame, ref.frame_width, ref.frame_height))
-        fprintf(stderr, "can't show the frame: %s\n", platform_error());
+    if (r->window) {
+        int width = ref.frame_width, height = ref.frame_height, status = 0;
+        SDL_GPUTexture *frame = gpu ? gs_gpu_frame(gpu, &width, &height) : NULL;
+
+        if (frame)
+            status = platform_present_texture(r->window, device, frame, width, height);
+        else if (!gpu && ref.frame)
+            status = platform_present(r->window, ref.frame, width, height);
+        if (status)
+            fprintf(stderr, "can't show the frame: %s\n", platform_error());
+    }
 #endif
     return ++r->i != r->frames;
 }
@@ -251,9 +284,9 @@ int main(int argc, char **argv)
 #ifdef SOTC_PORT_SDL
     if (window && !(sound = sdk_sg2_sdl_open()))
         fprintf(stderr, "no sound: can't open the audio output\n");
-    if (start_graphics() || (!sound && start_sound())) {
+    if (start_graphics(window) || (!sound && start_sound())) {
 #else
-    if (start_graphics() || start_sound()) {
+    if (start_graphics(window) || start_sound()) {
 #endif
         fprintf(stderr, "can't start graphics or sound\n");
         return 1;
@@ -279,7 +312,10 @@ int main(int argc, char **argv)
 #ifdef SOTC_PORT_SDL
     if (sound)
         sdk_sg2_sdl_close(sound);
+    gs_gpu_destroy(gpu);
     platform_close(r.window);
+    if (device)
+        SDL_DestroyGPUDevice(device);
 #endif
     ee_kernel_shutdown();
     disc_close(disc);
