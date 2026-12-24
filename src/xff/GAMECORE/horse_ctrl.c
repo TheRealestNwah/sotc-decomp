@@ -172,7 +172,7 @@ extern int memcmp(void *, void *, int);
 static const union {
     int i[2];
     float f[2];
-} RO_00181570 = {{0xFFFFFFFF, 0x7FFFFFFF}}; /* also 0x181574 */
+} RO_00181570 = {{PS2_MIN_BITS, PS2_MAX_BITS}}; /* also 0x181574 */
 
 static void calcPassageDirs(HorseCtrlTmp *w);
 static void moveToPassagePoint(Vec *pos, Vec *dir, int fast, int slow, int stop, HorseCtrlTmp *w);
@@ -1079,7 +1079,7 @@ void setFreezeHorseCtrlWork(HorseCtrl *ctrl, int value)
 static const union {
     int i;
     float f;
-} RO_00181598 = {0x7FFFFFFF};
+} RO_00181598 = {PS2_MAX_BITS};
 
 /* Resets the control work. */
 static void resetHorseCtrl(void *a, HorseCtrl *p)

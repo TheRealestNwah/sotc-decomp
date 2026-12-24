@@ -37,6 +37,13 @@ ModuleStatus module_data_load(const ModuleData *module, const void *file, size_t
         if (r->section >= module->section_count || module->sections[r->section].size < 4 ||
             r->offset > module->sections[r->section].size - 4)
             return MODULE_ERR_MAP;
+        if (r->target == MODULE_PS2_FLOAT) {
+            unsigned char *at = module->sections[r->section].block + r->offset;
+            memcpy(&word, at, 4);
+            word = (word & 0x80000000u) | 0x7F7FFFFFu;
+            memcpy(at, &word, 4);
+            continue;
+        }
         if (r->target == MODULE_FUNCTION) {
             const char *name;
             if (r->addend >= module->function_count)

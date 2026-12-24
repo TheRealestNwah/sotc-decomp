@@ -904,7 +904,7 @@ static inline char *dldResolveInt(unsigned int *h)
 
 static const V4s RO_00180DB0 = { -965.0f, -58.4f, 950.0f, 1.0f };
 
-static const union { unsigned int i; float f; } RO_00180DC0 = { 0xFFFFFFFF };
+static const union { unsigned int i; float f; } RO_00180DC0 = { PS2_MIN_BITS };
 
 static const Vec4s RO_00180DD0 = { -965.0f, -69.5f, 950.0f, 1.0f };
 

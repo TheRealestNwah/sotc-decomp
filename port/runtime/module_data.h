@@ -11,6 +11,9 @@
 
 /* A relocation target that isn't a section: functions[addend], by name. */
 #define MODULE_FUNCTION 0xFFFFu
+/* Not a pointer: a float constant at `offset` that is NaN or infinity on x86,
+ * a very large number on the PS2. It becomes the largest float. */
+#define MODULE_PS2_FLOAT 0xFFFEu
 
 typedef struct ModuleSection {
     uint32_t file_offset; /* in the XFF; 0: not stored, filled with zeros */

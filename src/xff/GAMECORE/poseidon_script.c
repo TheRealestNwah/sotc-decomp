@@ -45,7 +45,7 @@ extern int setAttainmentPosAndDirAndLock(void *, float *, float *);
 #ifdef TARGET_PC
 #define setAttainmentPosAndDirAndLock(...) (((void (*)())setAttainmentPosAndDirAndLock)(__VA_ARGS__), 0)
 #endif
-static const unsigned int RO_NoLimit = 0xFFFFFFFF;
+static const unsigned int RO_NoLimit = PS2_MIN_BITS;
 extern void SCRGetCharNodePos(float *, void *, int);
 extern void GetQuaternionByAxisDirZY(float *, float *, float *);
 extern void SCRSetupMissile1(void *, float *, float *, int);

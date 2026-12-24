@@ -76,7 +76,7 @@ float calcAngleTime(float angle, float x, float speed, float y)
 static const union {
     int i;
     float f;
-} RO_001815C0 = {0x7FFFFFFF};
+} RO_001815C0 = {PS2_MAX_BITS};
 
 static inline float asmAbs(float x)
 {

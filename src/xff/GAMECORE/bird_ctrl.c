@@ -313,7 +313,7 @@ static void birdClearAttack();
 
 /* The Original's two FLT_MAX-like constants are 0x7FFFFFFF, which no float literal gives. */
 static const float RO_00181420[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
-static const union { unsigned int i[2]; float f[2]; } RO_00181440 = { { 0x7FFFFFFF, 0x7FFFFFFF } };
+static const union { unsigned int i[2]; float f[2]; } RO_00181440 = { { PS2_MAX_BITS, PS2_MAX_BITS } };
 
 #ifdef TARGET_PC
 #define NORM_Pt(d) { EeReg o0 = EE_REG(d); \

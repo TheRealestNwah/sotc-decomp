@@ -3,7 +3,7 @@ import re
 from test_xff2 import make_module
 
 from tools.module_data import generate
-from tools.xff2 import write
+from tools.xff2 import parse, write
 
 
 def test_binds_names_and_relocations():
@@ -36,3 +36,16 @@ def test_symbol_prefix_for_32_bit_windows():
     asm, c = generate("TEST", write(module), {"D_00000000"}, "_")
     assert "_module_TEST_0:" in asm and '"@feat.00"' in asm
     assert "extern unsigned char module_TEST_0[];" in c  # C names stay bare
+
+
+def test_ps2_only_floats_are_listed_for_clamping():
+    from tools.module_data import section_bases
+
+    module = make_module()
+    xff = bytearray(write(module))
+    index = module.index_of(".data")
+    data = parse(bytes(xff)).sections[index]
+    xff[data.offset : data.offset + 4] = b"\xff\xff\xff\xff"
+    name = f"D_{section_bases(bytes(xff))[index]:08X}"
+    _, c = generate("TEST", bytes(xff), {name}, floats={name})
+    assert "{0, 0xfffe, 0x0, 0x0}," in c

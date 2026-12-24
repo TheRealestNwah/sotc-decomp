@@ -85,4 +85,14 @@ __attribute__((noreturn)) void port_unimplemented(const char *name);
 #define STORE_LOW64(fn, var, arg) fn(&(var), arg)
 #endif
 
+/* The words of the PS2's largest floats. An all-ones exponent is NaN on x86, so
+ * the port uses the largest it has. (Module data is fixed up as it loads.) */
+#ifdef TARGET_PC
+#define PS2_MAX_BITS 0x7F7FFFFF
+#define PS2_MIN_BITS 0xFF7FFFFF
+#else
+#define PS2_MAX_BITS 0x7FFFFFFF
+#define PS2_MIN_BITS 0xFFFFFFFF
+#endif
+
 #endif /* PORT_H */
