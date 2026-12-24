@@ -317,8 +317,30 @@ static void test_vertices(void)
     CHECK_EQ(gs_gpu_depth_bits(GS_PSMZ16S), 16u);
 }
 
+static void test_block_ranges(void)
+{
+    /* A 640-wide CT32 buffer: 10 pages a row of 32 lines. */
+    struct gs_gpu_blocks a = gs_gpu_block_range(0, 10, GS_PSMCT32, 0, 640, 32);
+    CHECK_EQ(a.first, 0u);
+    CHECK_EQ(a.end, 320u);
+    /* Rows 32..63 are the next row of pages. */
+    struct gs_gpu_blocks b = gs_gpu_block_range(0, 10, GS_PSMCT32, 32, 64, 1);
+    CHECK_EQ(b.first, 320u);
+    CHECK(!gs_gpu_blocks_overlap(a, b));
+    /* A 128x128 T4 texture fits one page; one starting mid-page may spill. */
+    struct gs_gpu_blocks c = gs_gpu_block_range(0x2000, 2, GS_PSMT4, 0, 128, 128);
+    CHECK_EQ(c.end - c.first, 32u);
+    CHECK_EQ(gs_gpu_block_range(0x2001, 2, GS_PSMT4, 0, 128, 128).end, 0x2041u);
+    /* Past the end of memory: everything. */
+    struct gs_gpu_blocks d = gs_gpu_block_range(0x3FE0, 10, GS_PSMCT32, 0, 640, 64);
+    CHECK(d.first == 0 && d.end == 0x4000);
+    struct gs_gpu_blocks none = gs_gpu_block_range(0, 1, GS_PSMCT32, 0, 64, 0);
+    CHECK(!gs_gpu_blocks_overlap(none, d));
+}
+
 int main(void)
 {
+    test_block_ranges();
     test_alpha_encoding();
     test_plain();
     test_blend();
