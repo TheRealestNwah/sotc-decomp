@@ -26,6 +26,9 @@ def test_placeholder_name_points_into_its_section():
     name = f"B_{section_bases(xff)[index] + 8:08X}"
     asm, _ = generate("TEST", xff, {name})
     assert f".set {name}, module_TEST_1 + 0x8" in asm
+    name = f"D_STR_{section_bases(xff)[index] + 12:08X}"
+    asm, _ = generate("TEST", xff, {name})
+    assert f".set {name}, module_TEST_1 + 0xc" in asm
 
 
 def test_symbol_prefix_for_32_bit_windows():

@@ -29,7 +29,7 @@ DATA_SECTIONS = (".data", ".vudata", ".rodata", ".bss", ".vutext")
 R_MIPS_32 = 2
 STT_SECTION = 3
 FUNCTION = 0xFFFF  # a relocation whose target is looked up by name
-PLACEHOLDER = re.compile(r"(?:D|B|RO|T)_([0-9A-F]{8})$")
+PLACEHOLDER = re.compile(r"(?:D|D_STR|B|RO|T)_([0-9A-F]{8})$")
 
 
 def fnv1a(data: bytes) -> int:
