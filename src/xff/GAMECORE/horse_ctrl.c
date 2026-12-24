@@ -438,7 +438,12 @@ void updateHorseCtrlWork(void *th, HorseCtrl *ctrl, Lay *lay)
     Vec c;
     Vec d;
     Vec e;
+#ifdef TARGET_PC
+    /* A whole ClipHit: the hit point is at 0x40. The PS2's frame had room after it. */
+    char hit[0x50] __attribute__((aligned(16)));
+#else
     char hit[0x40] __attribute__((aligned(16)));
+#endif
     Vec fv;
     WallParam jp __attribute__((aligned(16)));
     float r0;
