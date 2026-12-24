@@ -1195,7 +1195,14 @@ void demo_title(void)
     int *s5;
     float t, f21;
     register int cam REGPIN("$17");
+#ifdef TARGET_PC
+    /* The title menu reads p after this thread has ended: the PS2 leaves a dead
+     * stack readable, the port frees it. */
+    static int p;
+    int q;
+#else
     int p, q;
+#endif
     register int one REGPIN("$19") = 1;
 
     s0 = (char *)iosCreatePartition(rootPtn, 0x3B);
