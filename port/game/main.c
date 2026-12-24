@@ -3,6 +3,9 @@
  * data loaded from the owner's Disc image, KERNEL's entry run on an EE thread
  * as the Loader would, and one vsync per loop. Anything Game code needs that
  * nothing provides stops loudly (tools/port_link.py).
+ *
+ * Built with SOTC_PORT_SDL and run without --frames, it opens a window with
+ * sound and input and runs until the window closes.
  */
 #include "disc_image.h"
 #include "ee_kernel.h"
@@ -20,6 +23,10 @@
 #include "sdk_pad.h"
 #include "sdk_sg2.h"
 #include "sdk_vif.h"
+#ifdef SOTC_PORT_SDL
+#include "sdk_sg2_sdl.h"
+#include "sdl_platform.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,7 +75,7 @@ static int load_modules(DiscImage *disc)
 }
 
 /* The Sound driver's RPC server on the SPU2 model, with no audio output
- * (shortcut: silent; open sdk_sg2_sdl instead once the port has a window). */
+ * for runs without a window or an audio device. */
 static int start_sound(void)
 {
     static struct spu2 spu;
@@ -81,7 +88,7 @@ static int start_sound(void)
 }
 
 /* libgraph and libdma into the Render translator, drawn by the CPU reference
- * backend (shortcut: nothing on screen; present it once the port has a window). */
+ * backend. */
 static struct gs_ref ref;
 
 static int start_graphics(void)
@@ -138,32 +145,75 @@ static void vsync(void)
     ee_kernel_raise_intc(EE_INTC_VBLANK_END);
 }
 
+struct run {
+    unsigned long i, frames; /* frames 0: until the window closes */
+    unsigned long tap, every, walk;
+    unsigned button;
+    const char *screenshot;
+    Ps2PadState pad;
+#ifdef SOTC_PORT_SDL
+    Platform *window;
+#endif
+};
+
+/* One field. `host` is the window's pad state, NULL without one. Returns 0
+ * after the last frame. */
+static int step(void *user, const Ps2PadState *host)
+{
+    struct run *r = user;
+
+    if (host)
+        r->pad = *host;
+    if (r->tap) { /* presses `button` for a few frames every `tap`, to get past menus */
+        r->pad.buttons = r->i % r->tap < 4 && !(r->walk && r->i >= r->walk) ? r->button : 0;
+        memset(r->pad.pressure, r->pad.buttons ? 0xFF : 0, sizeof(r->pad.pressure));
+    }
+    if (r->walk && r->i >= r->walk) /* holds the left stick down */
+        r->pad.ly = 0xFF; /* toward the camera: the altar is ahead at the start */
+    sdk_pad_set(0, &r->pad);
+    ee_kernel_run();
+    if (r->every && r->screenshot && r->i % r->every == 0) { /* file.ppm.<frame> */
+        char path[1024];
+        snprintf(path, sizeof(path), "%s.%lu", r->screenshot, r->i);
+        write_ppm(path);
+    }
+    ee_kernel_advance_time(FRAME_USEC);
+    vsync();
+#ifdef SOTC_PORT_SDL
+    if (r->window && ref.frame && platform_present(r->window, ref.frame, ref.frame_width, ref.frame_height))
+        fprintf(stderr, "can't show the frame: %s\n", platform_error());
+#endif
+    return ++r->i != r->frames;
+}
+
 int main(int argc, char **argv)
 {
     DiscImage *disc = NULL;
     EeThreadParam param = {0};
-    unsigned long frames = 600;
-    const char *screenshot = NULL, *saves = "saves";
-    unsigned long tap = 0, every = 0, walk = 0;
-    unsigned button = PAD_CROSS;
-    Ps2PadState pad;
+    struct run r = {.button = PAD_CROSS};
+    const char *saves = NULL;
+    static char save_root[1024];
+    int window = 0;
+#ifdef SOTC_PORT_SDL
+    struct sdk_sg2_sdl *sound = NULL;
+#endif
 
     setvbuf(stdout, NULL, _IONBF, 0); /* so a stop doesn't lose the log */
     for (int i = 2; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "--frames"))
-            frames = strtoul(argv[i + 1], NULL, 10);
+            r.frames = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--screenshot"))
-            screenshot = argv[i + 1];
+            r.screenshot = argv[i + 1];
         else if (!strcmp(argv[i], "--saves"))
             saves = argv[i + 1];
         else if (!strcmp(argv[i], "--tap"))
-            tap = strtoul(argv[i + 1], NULL, 10);
+            r.tap = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--every"))
-            every = strtoul(argv[i + 1], NULL, 10);
+            r.every = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--walk"))
-            walk = strtoul(argv[i + 1], NULL, 10);
+            r.walk = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--button"))
-            button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
+            r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
         fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames]\n");
@@ -173,17 +223,38 @@ int main(int argc, char **argv)
         return 1;
     printf("port: game RAM %#x-%#x\n", (unsigned)lowmem_init(), LOWMEM_EE_RAM_END);
     sdk_cdvd_attach(disc);
+#ifdef SOTC_PORT_SDL
+    window = !r.frames;
+    if (window) {
+        if (!(r.window = platform_open("sotc", 1280, 960))) {
+            fprintf(stderr, "can't open a window: %s\n", platform_error());
+            return 1;
+        }
+        if (!saves && !platform_save_root(save_root, sizeof(save_root)))
+            saves = save_root;
+    }
+#endif
+    if (!window && !r.frames)
+        r.frames = 600;
     /* The memory card in slot 1, as a folder (ADR 0013). */
+    if (!saves)
+        saves = "saves";
     if (hostfs_mkdirs(saves)) {
         fprintf(stderr, "can't make the save folder %s\n", saves);
         return 1;
     }
     sdk_mc2_set_root(saves);
     sdk_mc2_insert(0, 1);
-    pad_neutral(&pad);
-    sdk_pad_set(0, &pad);
+    pad_neutral(&r.pad);
+    sdk_pad_set(0, &r.pad);
     padsysInit(); /* as the Loader does before KERNEL */
+#ifdef SOTC_PORT_SDL
+    if (window && !(sound = sdk_sg2_sdl_open()))
+        fprintf(stderr, "no sound: can't open the audio output\n");
+    if (start_graphics() || (!sound && start_sound())) {
+#else
     if (start_graphics() || start_sound()) {
+#endif
         fprintf(stderr, "can't start graphics or sound\n");
         return 1;
     }
@@ -191,32 +262,25 @@ int main(int argc, char **argv)
     param.entry = start_kernel;
     param.initPriority = 2;
     ee_StartThread(ee_CreateThread(&param), NULL);
-    for (unsigned long i = 0; i < frames; i++) {
-        if (tap) { /* presses `button` for a few frames every `tap`, to get past menus */
-            pad.buttons = i % tap < 4 && !(walk && i >= walk) ? button : 0;
-            memset(pad.pressure, pad.buttons ? 0xFF : 0, sizeof(pad.pressure));
-            sdk_pad_set(0, &pad);
-        }
-        if (walk && i >= walk) { /* holds the left stick down */
-            pad.ly = 0xFF; /* toward the camera: the altar is ahead at the start */
-            sdk_pad_set(0, &pad);
-        }
-        ee_kernel_run();
-        if (every && screenshot && i % every == 0) { /* file.ppm.<frame> */
-            char path[1024];
-            snprintf(path, sizeof(path), "%s.%lu", screenshot, i);
-            write_ppm(path);
-        }
-        ee_kernel_advance_time(FRAME_USEC);
-        vsync();
-    }
+#ifdef SOTC_PORT_SDL
+    if (window)
+        platform_run(r.window, step, &r);
+    else
+#endif
+        while (step(&r, NULL))
+            ;
     printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors; VU1: %llu calls, %llu failed; drew %llu pixels\n",
-           frames, (unsigned long long)sdk_dma_stats()->sends, (unsigned long long)sdk_dma_stats()->tags,
+           r.i, (unsigned long long)sdk_dma_stats()->sends, (unsigned long long)sdk_dma_stats()->tags,
            (unsigned long long)sdk_dma_stats()->errors, (unsigned long long)sdk_vif_stats()->runs,
            (unsigned long long)sdk_vif_stats()->ignored,
            (unsigned long long)ref.stats.pixels);
-    if (screenshot)
-        write_ppm(screenshot);
+    if (r.screenshot)
+        write_ppm(r.screenshot);
+#ifdef SOTC_PORT_SDL
+    if (sound)
+        sdk_sg2_sdl_close(sound);
+    platform_close(r.window);
+#endif
     ee_kernel_shutdown();
     disc_close(disc);
     return 0;

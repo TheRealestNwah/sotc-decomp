@@ -286,6 +286,13 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   add_executable(sotc EXCLUDE_FROM_ALL game/main.c ${SOTC_LINK_GENERATED}
     $<TARGET_OBJECTS:sotc_linked_game>)
   target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
+  if(SOTC_PORT_SDL)
+    target_link_libraries(sotc PRIVATE sotc_platform_sdl sotc_sound_sdl)
+    target_compile_definitions(sotc PRIVATE SOTC_PORT_SDL)
+    # The game has its own libm, and SDL's objects repeat the CRT's inline
+    # float functions: keep the game's, which come first.
+    target_link_options(sotc PRIVATE "LINKER:/FORCE:MULTIPLE")
+  endif()
   # The stubs declare every function as void(void).
   set_source_files_properties("${SOTC_LINK_DIR}/stubs.c" PROPERTIES COMPILE_OPTIONS -w)
   # The GNU-target Game code probes large frames with mingw's name for __chkstk.
