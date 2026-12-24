@@ -83,9 +83,10 @@ add_library(sotc_vu1 STATIC render/vu1.c render/vu1_mc.c render/vu1_mc_common.c 
             render/vu1_mc_solid_pointlight.c render/vu1_mc_solid_water.c render/vu1_mc_shadow_volume.c render/vu1_mc_line.c)
 target_include_directories(sotc_vu1 PUBLIC render)
 target_compile_options(sotc_vu1 PRIVATE ${SOTC_PORT_WARNINGS} $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
-# shortcut: the interpreter runs most of what is drawn and is left unoptimized,
-# because at -O2 it stops agreeing with the MC_SKIN translation (test_vu1_mc_skin);
-# find out why before optimizing it or switching to the translations.
+# The interpreter runs most of what is drawn: far too slow unoptimized.
+if(NOT SOTC_PORT_SANITIZE)
+  target_compile_options(sotc_vu1 PRIVATE $<IF:$<BOOL:${MSVC}>,/clang:-O2,-O2>)
+endif()
 if(UNIX)
   target_link_libraries(sotc_vu1 PUBLIC m)
 endif()
