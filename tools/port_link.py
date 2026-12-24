@@ -84,6 +84,14 @@ def clashes(name: str, xff: bytes, taken: set[str]) -> list[str]:
     )
 
 
+def module_names(used: set[str], own: set[str]) -> set[str]:
+    """The names a module's data may bind: any name the C uses, but an address
+    name only when the module's own C uses it. Every module has something at
+    most addresses, so another module would claim it (and a callback would
+    point into its data)."""
+    return {n for n in used if not module_data.PLACEHOLDER.match(n) or n in own}
+
+
 def data_symbols(xff: bytes) -> set[str]:
     """Names the module defines outside `.text`."""
     module = parse(xff)
@@ -421,7 +429,8 @@ def main() -> int:
         if found_clashes := clashes(name, xff, foreign & own):
             raise SystemExit(f"{name}: also defined outside the module: {found_clashes}")
         # A name two modules define is bound to the first one's.
-        asm, c = module_data.generate(name, xff, used - bound, args.symbol_prefix, floats)
+        wanted = module_names(used - bound, own)
+        asm, c = module_data.generate(name, xff, wanted, args.symbol_prefix, floats)
         (args.out / f"{name}_data.s").write_text(asm, encoding="latin-1", newline="\n")
         (args.out / f"{name}_map.c").write_text(c, encoding="latin-1", newline="\n")
         bound |= {
