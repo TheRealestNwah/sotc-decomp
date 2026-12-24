@@ -374,7 +374,6 @@ int gs_decode_texture(const uint8_t *vram, const struct gs_tex_regs *regs, uint8
     gs_tex_size(regs->tex0, &w, &h);
 
     uint32_t clut[256];
-    int indexed = 0;
     switch (psm) {
     case GS_PSMCT32:
     case GS_PSMCT24:
@@ -385,26 +384,73 @@ int gs_decode_texture(const uint8_t *vram, const struct gs_tex_regs *regs, uint8
     case GS_PSMT8H:
         for (unsigned i = 0; i < 256; i++)
             clut[i] = clut_entry(vram, regs, i, 1);
-        indexed = 1;
         break;
     case GS_PSMT4:
     case GS_PSMT4HL:
     case GS_PSMT4HH:
         for (unsigned i = 0; i < 16; i++)
             clut[i] = clut_entry(vram, regs, i, 0);
-        indexed = 1;
         break;
     default:
         memset(rgba, 0, (size_t)w * (size_t)h * 4);
         return -1;
     }
 
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            uint32_t v = gs_vram_read(vram, tbp, tbw, psm, x, y);
-            uint32_t c = indexed ? clut[v] : gs_color_to_rgba(psm, v, regs->texa);
-            store32(rgba + ((size_t)y * (size_t)w + (size_t)x) * 4, c);
-        }
+    /* Every block of a mode lays its pixels out alike, so their places are
+     * worked out once: decoding is on the GPU backend's every-frame path. */
+    int block_w = 8, block_h = 8;
+    if (psm == GS_PSMCT16 || psm == GS_PSMCT16S) {
+        block_w = 16;
+    } else if (psm == GS_PSMT8) {
+        block_w = 16;
+        block_h = 16;
+    } else if (psm == GS_PSMT4) {
+        block_w = 32;
+        block_h = 16;
     }
+    uint16_t at[16][32]; /* offset in the block * 2, plus the nibble */
+    for (int j = 0; j < block_h; j++)
+        for (int i = 0; i < block_w; i++) {
+            unsigned nibble = 0;
+            uint32_t off = gs_vram_offset(0, tbw, psm, i, j, &nibble);
+            at[j][i] = (uint16_t)((off & 255) * 2 + nibble);
+        }
+    for (int y0 = 0; y0 < h; y0 += block_h)
+        for (int x0 = 0; x0 < w; x0 += block_w) {
+            const uint8_t *block = vram + (gs_vram_offset(tbp, tbw, psm, x0, y0, NULL) & ~255u);
+            for (int j = 0; j < block_h && y0 + j < h; j++) {
+                uint8_t *out = rgba + ((size_t)(y0 + j) * (size_t)w + (size_t)x0) * 4;
+                for (int i = 0; i < block_w && x0 + i < w; i++, out += 4) {
+                    const uint8_t *p = block + at[j][i] / 2;
+                    uint32_t c;
+
+                    switch (psm) {
+                    case GS_PSMT8:
+                        c = clut[p[0]];
+                        break;
+                    case GS_PSMT4:
+                        c = clut[(p[0] >> (at[j][i] % 2 * 4)) & 0xF];
+                        break;
+                    case GS_PSMT8H:
+                        c = clut[p[3]];
+                        break;
+                    case GS_PSMT4HL:
+                        c = clut[p[3] & 0xF];
+                        break;
+                    case GS_PSMT4HH:
+                        c = clut[p[3] >> 4];
+                        break;
+                    case GS_PSMCT16:
+                    case GS_PSMCT16S:
+                        c = gs_color_to_rgba(psm, (uint32_t)p[0] | (uint32_t)p[1] << 8, regs->texa);
+                        break;
+                    default:
+                        c = gs_color_to_rgba(psm, psm == GS_PSMCT24 ? load32(p) & 0xFFFFFF : load32(p), regs->texa);
+                        break;
+                    }
+                    store32(out, c);
+                }
+            }
+        }
     return 0;
 }
