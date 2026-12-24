@@ -83,7 +83,11 @@ void doit_camera_final_update(char *mgr, CameraWork *cam, char *mode, char *arg3
     s128 ay[1];
     s128 off[1];
     s128 tmp[1];
+#ifdef TARGET_PC
+    s128 col[3]; /* a whole KeepResult; the PS2's frame had it run into `unused` */
+#else
     s128 col[1];
+#endif
     s128 unused[2];
     char *base;
     char *cd;
