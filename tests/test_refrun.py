@@ -142,6 +142,29 @@ def test_record_writes_one_row_per_frame(tmp_path, monkeypatch):
     assert stats["module_bases"]["TEST"][".bss"] == BSS
 
 
+def test_record_waits_for_relocation(tmp_path, monkeypatch):
+    ram, module = loaded_ram()
+    monkeypatch.setattr(refrun, "EE_RAM", (RAM_BASE, RAM_BASE + len(ram)))
+    monkeypatch.setattr(refrun.time, "sleep", lambda _: None)
+    good = refrun.locate(module, bytes(ram), RAM_BASE)
+    lookups = [{"TEST": {**good, ".data": 0}}, {"TEST": good}]
+    monkeypatch.setattr(refrun, "locate_all", lambda *_: lookups.pop(0))
+    server = FakePCSX2(ram, RAM_BASE)
+    try:
+        with Pine(server.port) as pine:
+            stats = refrun.record(
+                pine,
+                tmp_path,
+                write_map(tmp_path),
+                {"TEST": module},
+                max_frames=1,
+                log=lambda _: None,
+            )
+    finally:
+        server.close()
+    assert stats["module_bases"]["TEST"][".data"] == DATA
+
+
 def test_diff_reports_first_divergence():
     a = {1: {"x": 1, "y": 2}, 2: {"x": 2, "y": 2}, 3: {"x": 3, "y": 3}}
     assert refrun.diff(a, a) is None
