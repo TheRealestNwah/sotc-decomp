@@ -295,7 +295,11 @@ static void func_000D0D78(Control *w)
     Menu *n;
     Menu *p;
     float pad[4];
+#ifdef TARGET_PC
+    float pos[4]; /* a whole vector; the PS2's frame had room after two */
+#else
     float pos[2];
+#endif
 
     n = o->user;
     if (it->onSelect != 0)
@@ -794,7 +798,11 @@ void createParamMenu(ParamMenu *p, int parent)
 /* Number dialog update: moves the cursor over the 3 x 5 key grid. */
 static void func_000D2B30(int unused, Window *w)
 {
+#ifdef TARGET_PC
+    float pos[4]; /* a whole vector; the PS2's frame had room after two */
+#else
     float pos[2];
+#endif
 
     windowGetCursorPosOnWindow(w->id, pos);
     if (B_0014E870.init == 0) {

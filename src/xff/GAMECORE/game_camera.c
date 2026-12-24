@@ -2468,12 +2468,21 @@ static inline void updateDir(char *data)
 static void stepLwsFixedMode(CameraWork *self, LwsMode *src, void *arg)
 {
     s128 tmp[1];
+#ifdef TARGET_PC
+    s128 hit[5]; /* a whole ClipHit; the PS2's frame runs on into h1..h4 */
+    s128 h1;
+#else
     s128 hit;
     s128 h1;
+#endif
     s128 h2;
     s128 h3;
     s128 h4;
+#ifdef TARGET_PC
+    s128 dyn[3]; /* a whole CollisionDynamics */
+#else
     s128 dyn;
+#endif
     s128 padA;
     s128 padB;
     char *cam;
@@ -2540,7 +2549,11 @@ static void stepLwsMovieMode(CameraWork *self, char *src_, void *arg)
 {
     register char *src REGPIN("$17") = src_;
     s128 hit[5];
+#ifdef TARGET_PC
+    s128 dyn[3]; /* a whole CollisionDynamics */
+#else
     s128 dyn;
+#endif
     s128 padA;
     s128 padB;
     char *cam;

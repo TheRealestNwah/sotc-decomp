@@ -94,11 +94,22 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
 
 void SCRFuncBirdSetAttainPosForPathData(int obj, int ev0, int ev1)
 {
+#ifdef TARGET_PC
+  /* One block, as the PS2's frame lays these out: the loop reaches dot through
+   * a pointer into pts. */
+  struct { int pts[2]; int ids[2]; float dot[2]; float d0[4]; float d1[4]; } frame;
+  int *const pts = frame.pts;
+  int *const ids = frame.ids;
+  float *const dot = frame.dot;
+  float *const d0 = frame.d0;
+  float *const d1 = frame.d1;
+#else
   int pts[2];
   int ids[2];
   float dot[2];
   float d0[4];
   float d1[4];
+#endif
   int work = GetSCRCharaAIWorkPtr(PS2_IMPLICIT(obj)) + 0x10;
   char *lay = GetLayoutClass(obj);
   register PathInfo *info REGPIN("$19") = getPathInfo(work);

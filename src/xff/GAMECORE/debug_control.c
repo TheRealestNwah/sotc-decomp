@@ -2984,9 +2984,16 @@ static void debugMoveCamera(V4 *eye, V4 *at, char *obj, float *yaw, float *pitch
     }
     if (chara != 0) {
         /* The hit buffer covers v, w, d, scr and view; the hit position lands in view. */
+#ifdef TARGET_PC
+        char hit[0x50] __attribute__((aligned(16)));
+        if (ClipCollisionDirectCallBack(hit, at, &tmp, (int)chara->finderGroups + chara->type * 4, 0, 0, 0,
+                                        debugCameraColJudge, 0))
+            Q(&tmp) = Q(hit + 0x40);
+#else
         if (ClipCollisionDirectCallBack(&v, at, &tmp, (int)chara->finderGroups + chara->type * 4, 0, 0, 0,
                                         debugCameraColJudge, 0))
             Q(&tmp) = Q(&view);
+#endif
         Q(&D_00179A90) = Q(&pos);
         Q(&D_00179AA0) = Q(&tmp);
         vu0_lerp3(&D_00179AB0, &D_00179AB0, &tmp, (float)D_00179AC4 * 0.05f);

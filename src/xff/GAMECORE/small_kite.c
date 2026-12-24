@@ -1450,11 +1450,19 @@ static void kiteEnterAttackState(SmallKite *w, char *s)
     }
     case 6:
     {
+#ifdef TARGET_PC
+        struct { Vec4 point; char rest[16]; } path; /* the call writes 24 bytes */
+#define point path.point
+#else
         Vec4 point;
+#endif
 
         *(s128 *)((char *)s + 0x80) = *(s128 *)((char *)s + 0x70);
         KiteSpecial_SetNewPathPoint(&point, w->x560, w->x370, s + 0x80);
         *(s128 *)((char *)s + 0x70) = point.q;
+#ifdef TARGET_PC
+#undef point
+#endif
         break;
     }
     }
