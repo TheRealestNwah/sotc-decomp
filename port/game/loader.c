@@ -29,6 +29,14 @@ extern void AddStrHashKey(void *hash, void *key);
 /* What KERNEL compares its own version against. */
 char __loader_version_id__[] = "sotc port";
 
+/* The Loader's newlib reentrancy structure, of which Game code reads only the
+ * random number state (rand, srand), seeded to 1 as newlib does. */
+static struct {
+    char pad[0xA8];
+    unsigned long long rand_next;
+} reent = {.rand_next = 1};
+void *_impure_ptr = &reent;
+
 /* kernel/ioskernel.h's MemoryInfo, as the words the Loader fills. */
 int LoaderSysGetMemoryInfo(uint32_t *info)
 {
