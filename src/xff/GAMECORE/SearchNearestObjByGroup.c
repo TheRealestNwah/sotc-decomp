@@ -1,4 +1,5 @@
 #ifdef TARGET_PC
+#include "port.h"
 #include "vu0_gpr.h"
 #endif
 #include "object_class.h"
@@ -11,7 +12,7 @@ extern ObjLayout *GetLayoutClass(void *);
 static const union {
     int i;
     float f;
-} RO_0017D540 = { 0x7FFFFFFF };
+} RO_0017D540 = { PS2_MAX_BITS };
 
 void *SearchNearestObjByGroup(void *group, float *pos, char **cls, float *dist)
 {

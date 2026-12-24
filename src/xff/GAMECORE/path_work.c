@@ -52,8 +52,8 @@ extern char *B_001A5A4C;
 
 /* One-word statics at 0x1812C4..0x1812F0, in the Original's order. */
 extern const int RO_001812C4;
-static const int RO_001812D0 = 0x7FFFFFFF;
-static const int RO_001812D4 = 0xFFFFFFFF;
+static const int RO_001812D0 = PS2_MAX_BITS;
+static const int RO_001812D4 = PS2_MIN_BITS;
 extern const float RO_001812D8;
 extern const float RO_001812DC;
 extern const float RO_001812E0;

@@ -1230,7 +1230,7 @@ void setRunStopTurnAngleFastLegCtrlWork(FastLegCtrl *p, float f)
 }
 
 /* all-ones, stored as the float "unset" value; an int so .rodata keeps 4-byte alignment */
-static const int RO_001814BC = 0x7FFFFFFF;
+static const int RO_001814BC = PS2_MAX_BITS;
 
 /* Resets the work to its defaults. */
 static void initFastLegCtrlWork(int a, FastLegTmp *p)

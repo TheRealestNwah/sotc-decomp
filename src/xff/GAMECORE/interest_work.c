@@ -56,7 +56,7 @@ extern GcGlobalVar gcGlobalVar;
 extern int *DldSysUndefSymbol;
 extern InterestEnt *SCRInterest_SMALLANIMAL;
 
-static const union { unsigned int i; float f; } RO_00181714 = { 0xFFFFFFFF };
+static const union { unsigned int i; float f; } RO_00181714 = { PS2_MIN_BITS };
 
 static inline InterestEnt *dldBase(unsigned int *h)
 {

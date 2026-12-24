@@ -401,12 +401,13 @@ def main() -> int:
         - defined
         - set(statics)
     )
+    floats = module_data.float_externs([*sources, *(module_data.ROOT / "include").rglob("*.h")])
     in_data: set[str] = set()
     bound: set[str] = set()
     pointed: set[str] = set()
     for name, xff in xffs.items():
         # A name two modules define is bound to the first one's.
-        asm, c = module_data.generate(name, xff, used - bound, args.symbol_prefix)
+        asm, c = module_data.generate(name, xff, used - bound, args.symbol_prefix, floats)
         (args.out / f"{name}_data.s").write_text(asm, encoding="latin-1", newline="\n")
         (args.out / f"{name}_map.c").write_text(c, encoding="latin-1", newline="\n")
         bound |= {

@@ -407,7 +407,7 @@ int getConnectPPointIdx(char *context, int point, int area)
     return count;
 }
 
-static const int RO_00181390 = 0x7FFFFFFF;
+static const int RO_00181390 = PS2_MAX_BITS;
 
 static int selectGoalPoint(UserPathWork *w, char *lay, int area, int idx, char *lay2)
 {
@@ -435,7 +435,7 @@ static int selectGoalPoint(UserPathWork *w, char *lay, int area, int idx, char *
     return sel;
 }
 
-static const int RO_00181394 = 0x7FFFFFFF;
+static const int RO_00181394 = PS2_MAX_BITS;
 
 static int findNearestSubPointOfGoal(UserPathWork *w, char *lay, int area, int idx)
 {
@@ -494,9 +494,9 @@ static void setAttainBeyondGoal(UserPathWork *w, char *layout)
     setUserPathMode(w, 0);
 }
 
-static const int RO_00181398 = 0x7FFFFFFF;
+static const int RO_00181398 = PS2_MAX_BITS;
 
-static const int RO_0018139C = 0x7FFFFFFF;
+static const int RO_0018139C = PS2_MAX_BITS;
 
 static inline int findNearestSubPoint(UserPathWork *w, char *lay)
 {
