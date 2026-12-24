@@ -1,8 +1,12 @@
 import struct
 
+from test_xff2 import make_module
+
+from tools.module_data import section_bases
 from tools.port_link import (
     aliases,
     c_names,
+    clashes,
     coff_calls,
     coff_statics,
     externalize,
@@ -12,6 +16,7 @@ from tools.port_link import (
     signatures,
     stubs,
 )
+from tools.xff2 import write
 
 
 def test_read_nm_splits_external_symbols():
@@ -90,3 +95,10 @@ def test_each_import_gets_the_middle_of_a_slot():
     asm = import_block(["SH_A", "SH_B"], "_")
     assert ".set _SH_B, _port_imports + 0x1800" in asm
     assert ".zero 0x2000" in asm
+
+
+def test_names_defined_outside_a_module_clash_with_its_data():
+    module = make_module()
+    xff = write(module)
+    name = f"B_{section_bases(xff)[module.index_of('.bss')] + 8:08X}"
+    assert clashes("TEST", xff, {name, "unrelated"}) == [name]
