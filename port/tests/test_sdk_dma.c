@@ -309,9 +309,46 @@ static void test_vif_unpack(void)
     CHECK_EQ(v[0], 1u);
 }
 
+static int translated_at = -1, translated_resumes;
+
+static void fake_call(struct vu1 *vu, uint32_t addr)
+{
+    (void)vu;
+    translated_at = (int)addr;
+}
+
+static void fake_cont(struct vu1 *vu)
+{
+    (void)vu;
+    translated_resumes++;
+}
+
+/* A registered translation runs while micro memory holds its program. */
+static void test_vif_translation(void)
+{
+    static uint32_t w[] = {
+        0x4A010000u /* MPG: one pair at 0 */, 0x8000033Cu, 0x400002FFu,
+        0x14000002u /* MSCAL 2 */, 0x17000000u /* MSCNT */,
+    };
+    static const uint32_t image[2] = {0x8000033Cu, 0x400002FFu}, other[2] = {1, 2};
+    const struct sdk_vif_program programs[] = {
+        {(const uint8_t *)other, sizeof(other), fake_call, fake_cont},
+        {(const uint8_t *)image, sizeof(image), fake_call, fake_cont},
+    };
+
+    sdk_vif_set_programs(programs, 2);
+    sdk_vif_reset();
+    sdk_vif_feed(NULL, (const uint8_t *)w, sizeof(w) / 4, 0);
+    CHECK_EQ(translated_at, 2);
+    CHECK_EQ(translated_resumes, 1);
+    CHECK_EQ(sdk_vif_stats()->translated, 2u);
+    sdk_vif_set_programs(NULL, 0);
+}
+
 int main(void)
 {
     test_vif_unpack();
+    test_vif_translation();
     struct gs_sink sink = { NULL, on_draw, NULL, NULL };
 
     test_packet_layout();

@@ -24,6 +24,16 @@
 #include "sdk_pad.h"
 #include "sdk_sg2.h"
 #include "sdk_vif.h"
+#include "vu1_mc.h"
+#include "vu1_mc_line.h"
+#include "vu1_mc_mesh.h"
+#include "vu1_mc_particle.h"
+#include "vu1_mc_shadow_volume.h"
+#include "vu1_mc_skin.h"
+#include "vu1_mc_solid.h"
+#include "vu1_mc_solid_dissolve.h"
+#include "vu1_mc_solid_pointlight.h"
+#include "vu1_mc_solid_water.h"
 #ifdef SOTC_PORT_SDL
 #include "gs_gpu.h"
 #include "sdk_sg2_sdl.h"
@@ -48,6 +58,42 @@ extern char __loader_version_id__[];
  * their addresses here gives them a definition to link to. */
 const void *const game_crt[] = {(const void *)sscanf};
 
+#define MC(set, name) [set] = {micro[set], 0, vu1_mc_##name##_call, vu1_mc_##name##_continue}
+
+/* Runs VU1's microprograms as their C translations: each set's image, from
+ * MANAGER.XFF, is how the VIF recognizes it. */
+static void register_translations(const uint8_t *xff, size_t size)
+{
+    static uint8_t micro[VU1_MC_COUNT][VU1_MICRO_SIZE];
+    static struct sdk_vif_program programs[VU1_MC_COUNT] = {
+        MC(VU1_MC_SOLID, solid),
+        MC(VU1_MC_SOLID_WATER, solid_water),
+        MC(VU1_MC_SOLID_WATER_REFRACT, solid_water_refract),
+        MC(VU1_MC_SOLID_DISSOLVE, solid_dissolve),
+        MC(VU1_MC_SOLID_POINTLIGHT, solid_pointlight),
+        MC(VU1_MC_SKIN, skin),
+        MC(VU1_MC_SKIN_DISSOLVE, skin_dissolve),
+        MC(VU1_MC_PARTICLE, particle),
+        MC(VU1_MC_SOLID_SHADOW_VOLUME, solid_shadow_volume),
+        MC(VU1_MC_SKIN_SHADOW_VOLUME, skin_shadow_volume),
+        MC(VU1_MC_MESH, mesh),
+        MC(VU1_MC_LINE, line),
+        MC(VU1_MC_COLLISION, collision),
+    };
+
+    for (int i = 0; i < VU1_MC_COUNT; i++) {
+        const uint8_t *packet;
+        size_t packet_size;
+        int pairs = vu1_mc_find(xff, size, i, &packet, &packet_size) ? -1 : vu1_mc_upload(packet, packet_size, micro[i]);
+
+        if (pairs > 0)
+            programs[i].size = (size_t)pairs * 8;
+        else
+            fprintf(stderr, "no VU1 program %s: it runs on the interpreter\n", vu1_mc_symbol(i));
+    }
+    sdk_vif_set_programs(programs, VU1_MC_COUNT);
+}
+
 static int load_modules(DiscImage *disc)
 {
     static const ModuleData *const modules[] = {&module_KERNEL, &module_MANAGER, &module_GAMECORE};
@@ -65,6 +111,8 @@ static int load_modules(DiscImage *disc)
             free(xff);
             return -1;
         }
+        if (i == 1)
+            register_translations(xff, file.size);
         status = module_data_load(m, xff, file.size, port_link_resolve, NULL, &missing);
         free(xff);
         if (status != MODULE_OK) {
@@ -302,9 +350,10 @@ int main(int argc, char **argv)
 #endif
         while (step(&r, NULL))
             ;
-    printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors; VU1: %llu calls, %llu failed; drew %llu pixels\n",
+    printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors; VU1: %llu calls (%llu translated), %llu failed; drew %llu pixels\n",
            r.i, (unsigned long long)sdk_dma_stats()->sends, (unsigned long long)sdk_dma_stats()->tags,
            (unsigned long long)sdk_dma_stats()->errors, (unsigned long long)sdk_vif_stats()->runs,
+           (unsigned long long)sdk_vif_stats()->translated,
            (unsigned long long)sdk_vif_stats()->ignored,
            (unsigned long long)ref.stats.pixels);
     if (r.screenshot)

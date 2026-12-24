@@ -142,6 +142,11 @@ owner's file (CMake cache variable `SOTC_PORT_MANAGER_XFF`, default
 
 ## Translations
 
+The port runs these, not the interpreter: at start it reads each set's image
+from `MANAGER.XFF`, and the VIF calls the translation of whichever image
+micro memory holds (`sdk_vif_set_programs`), falling back to the interpreter
+for anything else.
+
 Each translation is a C file `port/render/vu1_mc_<set>.c` with two calls,
 one for VIF MSCAL (start at an entry) and one for MSCNT (resume where the
 last call ended). It works on the same `struct vu1` as the interpreter: data

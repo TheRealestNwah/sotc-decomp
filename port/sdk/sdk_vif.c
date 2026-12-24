@@ -21,8 +21,35 @@ static struct {
     uint32_t code, need, got; /* the code waiting for data */
     uint32_t data[MAX_DATA];
     int loaded, started;
+    int changed; /* micro memory was written since `program` was looked up */
+    const struct sdk_vif_program *program;
     struct sdk_vif_stats stats;
 } vif;
+
+static const struct sdk_vif_program *programs;
+static int program_count;
+
+void sdk_vif_set_programs(const struct sdk_vif_program *list, int count)
+{
+    programs = list;
+    program_count = count;
+    vif.changed = 1;
+}
+
+/* The registered translation of what micro memory holds, or NULL. */
+static const struct sdk_vif_program *find_program(void)
+{
+    const struct sdk_vif_program *best = NULL;
+
+    for (int i = 0; i < program_count; i++) {
+        const struct sdk_vif_program *p = &programs[i];
+
+        if (p->size && p->size <= VU1_MICRO_SIZE && (!best || p->size > best->size) &&
+            !memcmp(vif.vu.micro, p->micro, p->size))
+            best = p;
+    }
+    return best;
+}
 
 static void kick(void *ctx, const uint8_t *packet, size_t size)
 {
@@ -38,6 +65,7 @@ void sdk_vif_reset(void)
     vif.vu.kick = kick;
     vu1_reset(&vif.vu);
     vif.started = 1;
+    vif.changed = 1;
 }
 
 const struct sdk_vif_stats *sdk_vif_stats(void)
@@ -68,6 +96,18 @@ static void run(uint32_t pc, int resume)
         return;
     }
     vif.stats.runs++;
+    if (vif.changed) {
+        vif.program = find_program();
+        vif.changed = 0;
+    }
+    if (vif.program) {
+        vif.stats.translated++;
+        if (resume)
+            vif.program->cont(&vif.vu);
+        else
+            vif.program->call(&vif.vu, pc);
+        return;
+    }
     ended = resume ? vu1_continue(&vif.vu, MAX_PAIRS) : vu1_run(&vif.vu, pc, MAX_PAIRS);
     if (ended)
         vif.stats.ignored++;
@@ -180,6 +220,7 @@ static void finish(void)
         for (uint32_t i = 0; i < vif.got * 4; i += 4, at += 4)
             memcpy(vif.vu.micro + at % VU1_MICRO_SIZE, (const uint8_t *)vif.data + i, 4);
         vif.loaded = 1;
+        vif.changed = 1;
     }
     vif.need = vif.got = 0;
 }
