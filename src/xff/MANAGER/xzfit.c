@@ -1594,11 +1594,20 @@ static void func_0006F488(void *obj, float *move, float rate, float *vel, float 
         *(char *)(c + 0x531) = 1;
     }
     if ((*(unsigned int *)(def + 0x68) >> 22) & 1) {
+#ifdef TARGET_PC
+        char landing[0x50] __attribute__((aligned(16))); /* a whole ClipHit, 16 more than m */
+        if (charrootdyn_getLandingSurface(landing, finder, pos, pos, -move[1] - *(float *)(c + 0x3E4)) !=
+            0) {
+            charrootdyn_setHColFindStatus(c, landing, 0.0f);
+            charrootdyn_getNipPlaneStatus(c + 0xFD0, c, landing);
+        }
+#else
         if (charrootdyn_getLandingSurface(&m, finder, pos, pos, -move[1] - *(float *)(c + 0x3E4)) !=
             0) {
             charrootdyn_setHColFindStatus(c, &m, 0.0f);
             charrootdyn_getNipPlaneStatus(c + 0xFD0, c, &m);
         }
+#endif
     }
     if ((*(unsigned int *)(def + 0x68) >> 24) & 1) {
         charrootdyn_getWaterStatus(c, &foot, *(char **)(c + 0xE38) + *(short *)(c + 0x370) * 4,

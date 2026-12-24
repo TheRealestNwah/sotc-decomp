@@ -1136,11 +1136,22 @@ static void func_00076698(PlayerWork *w)
 /* Per-frame torch update: burn time, lighting and going out. */
 static void updateTorch(PlayerWork *w)
 {
+#ifdef TARGET_PC
+    /* One block, as the PS2's frame lays these out: the hit written into buf
+     * and the pointer written into geo2 both run on into what follows. */
+    struct { s128 buf[4]; s128 geo2[1]; s128 pos[1]; QV top; s128 quat[1]; } frame __attribute__((aligned(16)));
+#define buf frame.buf
+#define geo2 frame.geo2
+#define pos frame.pos
+#define top frame.top
+#define quat frame.quat
+#else
     s128 buf[4];
     s128 geo2[1];
     s128 pos[1];
     QV top;
     s128 quat[1];
+#endif
     void *th = isysGetThisSubThread();
 
     if (w->torch.out != 0 && w->torch.animDone != 0) {
@@ -1193,6 +1204,13 @@ static void updateTorch(PlayerWork *w)
         }
     }
 }
+#ifdef TARGET_PC
+#undef buf
+#undef geo2
+#undef pos
+#undef top
+#undef quat
+#endif
 
 /* Ray test along the sword bones and handling of what it hits. */
 static void checkSwordHit(void *p, PlayerWork *work)

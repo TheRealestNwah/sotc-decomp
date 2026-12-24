@@ -1865,6 +1865,38 @@ __asm__ __volatile__("lqc2 vf5, 0x0(%1)\n"
 
 static void birdUpdateFlight(Tmp *p)
 {
+#ifdef TARGET_PC
+  /* One block, as the PS2's frame lays these out: a matrix written at s0, s10
+   * or s80 runs on over the next three. */
+  struct {
+    Vec s0;
+    Vec s10;
+    Vec s20;
+    Vec s30;
+    Vec s40;
+    Vec s50;
+    Vec s60;
+    Vec s70;
+    Vec s80;
+    Vec s90;
+    Vec sA0;
+    Vec sB0;
+    Vec sC0;
+  } frame __attribute__((aligned(16)));
+#define s0 frame.s0
+#define s10 frame.s10
+#define s20 frame.s20
+#define s30 frame.s30
+#define s40 frame.s40
+#define s50 frame.s50
+#define s60 frame.s60
+#define s70 frame.s70
+#define s80 frame.s80
+#define s90 frame.s90
+#define sA0 frame.sA0
+#define sB0 frame.sB0
+#define sC0 frame.sC0
+#else
   Vec s0;
   Vec s10;
   Vec s20;
@@ -1878,6 +1910,7 @@ static void birdUpdateFlight(Tmp *p)
   Vec sA0;
   Vec sB0;
   Vec sC0;
+#endif
   Chr *chr = p->chr;
   Ctrl *c = p->owner;
   float sD0;
@@ -2231,6 +2264,21 @@ static void birdUpdateFlight(Tmp *p)
 end:
   c->x250.q = p->obj->quat->q;
 }
+#ifdef TARGET_PC
+#undef s0
+#undef s10
+#undef s20
+#undef s30
+#undef s40
+#undef s50
+#undef s60
+#undef s70
+#undef s80
+#undef s90
+#undef sA0
+#undef sB0
+#undef sC0
+#endif
 
 inline static void quatToMatrixPinned(float *out, float *quat)
 {
