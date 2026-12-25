@@ -40,6 +40,20 @@ static struct coroutine *find(const void *owner)
     return NULL;
 }
 
+/* A subthread deleted while the sheet manager still has its request queued gets
+ * "done" written into its stack later. The PS2 keeps that memory mapped, so the
+ * stack of a finished coroutine stays until 16 more have finished. */
+static void retire(Fiber *fiber)
+{
+    static Fiber *retired[16];
+    static unsigned next;
+    Fiber **slot = &retired[next++ % 16];
+
+    if (*slot)
+        fiber_destroy(*slot);
+    *slot = fiber;
+}
+
 /* The next wake-up starts the object's entry over, with `arg`. */
 void port_subthread_reset(const void *owner, unsigned int arg)
 {
@@ -50,7 +64,7 @@ void port_subthread_reset(const void *owner, unsigned int arg)
     if (c == running)
         stop("restarted itself");
     if (c->fiber)
-        fiber_destroy(c->fiber);
+        retire(c->fiber);
     c->fiber = NULL;
     c->owner = owner;
     c->arg = arg;
@@ -66,7 +80,7 @@ void port_subthread_delete(const void *owner)
     if (!c)
         return;
     if (c->fiber)
-        fiber_destroy(c->fiber);
+        retire(c->fiber);
     c->fiber = NULL;
     c->owner = NULL;
 }
@@ -105,7 +119,7 @@ int port_subthread_wakeup(const void *owner, void (*entry)(unsigned int))
     running = previous;
     if (!c->done)
         return 0;
-    fiber_destroy(c->fiber);
+    retire(c->fiber);
     c->fiber = NULL;
     return 1;
 }
