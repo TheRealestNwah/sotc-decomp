@@ -137,6 +137,38 @@ static inline int *dldDataLocal(unsigned int *h)
     return (t != 0 && t != DldSysUndefSymbol) ? (int *)t[4] : 0;
 }
 
+#ifdef TARGET_PC
+/* A demo can unload its captions with one still pending, so the entry's pointers
+ * are junk. The PS2 reads junk there harmlessly; the port would fault. */
+static int inMemory(const void *p)
+{
+    unsigned int a = (unsigned int)p;
+
+    return a >= 0x100000 && a < 0x4000000 && (a & 3) == 0;
+}
+
+static int *followRef(unsigned int *h)
+{
+    char *slot;
+    int *t;
+
+    if (!inMemory(h))
+        return 0;
+    slot = (char *)h - (*h & 0x3FFFF);
+    if (slot == (char *)h || !inMemory(slot))
+        return 0;
+    t = *(int **)slot;
+    return t != DldSysUndefSymbol && inMemory(t) && inMemory((int *)t[4]) ? (int *)t[4] : 0;
+}
+
+static int captionGone(unsigned int *h)
+{
+    int *d = followRef(h);
+
+    return d != 0 && !inMemory(followRef((unsigned int *)d + sheetFsLanguageCode - 1));
+}
+#endif
+
 static inline int notTop(CaptionCtx *c)
 {
     char *best = 0;
@@ -182,7 +214,11 @@ static void func_000118C8(CaptionCtx *c)
         if ((c->hidden = notTop(c)) == 0)
             t += gcGlobalVar.gameDelta;
         if (n > 0 && e->start < t) {
+#ifdef TARGET_PC
+            d = captionGone(&e->h) || !followRef(&e->h) ? 0 : dldDataLocal(&e->h);
+#else
             d = dldDataLocal(&e->h);
+#endif
             if (d != 0) {
                 text = dldDataLocal((unsigned int *)d + sheetFsLanguageCode - 1)[3];
                 style = e->style;
