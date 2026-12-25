@@ -114,8 +114,8 @@ byte-for-byte `ninja check`.
 - [ ] A window, audio output and input from the host. `sotc` built with
   `SOTC_PORT_SDL` has all three, drawn by the SDL_GPU backend; sound and
   controls still need a check by hand.
-- [ ] Owner records the boot-to-title Reference run (can happen during A and B).
-- [ ] Fix until the run agrees. Original bugs are fixed only where they crash or
+- [x] Owner records the boot-to-title Reference run (can happen during A and B).
+- [x] Fix until the run agrees. Original bugs are fixed only where they crash or
   break the port; the rest keep behaving as they did.
 
 ### M4: the first colossus is playable
