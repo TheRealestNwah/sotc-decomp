@@ -2260,23 +2260,23 @@ void AI_SetQuaternionFromGP(float *q, void *gp)
     DivQuaternion(q, q, gq.f);
 }
 
-void GexInitFunc(void *a, void *b, void *c, void *d, void *e)
+GEX_RESULT GexInitFunc(void *a, void *b, void *c, void *d, void *e)
 {
     float v[4];
     memset(v, 0, 0x10);
     v[1] = -1.0f;
-    GexInitCommonFunc(a, b, c, d, e, v);
+    GEX_RETURN GexInitCommonFunc(a, b, c, d, e, v);
 }
 
-void GexCeilInitFunc(void *a, void *b, void *c, void *d, void *e)
+GEX_RESULT GexCeilInitFunc(void *a, void *b, void *c, void *d, void *e)
 {
     float v[4];
     memset(v, 0, 0x10);
     v[1] = 1.0f;
-    GexInitCommonFunc(a, b, c, d, e, v);
+    GEX_RETURN GexInitCommonFunc(a, b, c, d, e, v);
 }
 
-void GexWallInitFunc(void *a, void *b, void *c, void *d, void *e)
+GEX_RESULT GexWallInitFunc(void *a, void *b, void *c, void *d, void *e)
 {
     float v[4];
 
@@ -2287,7 +2287,7 @@ void GexWallInitFunc(void *a, void *b, void *c, void *d, void *e)
     /* no ratio is passed: GetInitWallFunc reads whatever $f12 holds */
 #ifdef TARGET_PC
     /* the port cannot know that value; 1.0 keeps the types' own size */
-    GetInitWallFunc((s128 *)a, (float *)b, (GeoPtr *)c, (KiteParam *)d, (int)e, v, 1.0f);
+    return GetInitWallFunc((s128 *)a, (float *)b, (GeoPtr *)c, (KiteParam *)d, (int)e, v, 1.0f);
 #else
     ((void (*)(void *, void *, void *, void *, void *, float *))GetInitWallFunc)(a, b, c, d, e, v);
 #endif

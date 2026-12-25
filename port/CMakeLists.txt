@@ -254,6 +254,13 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
   target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>
     -g -Dqsort=game_qsort -Datanf=game_atanf -Dsinf=game_sinf) # the CRT has its own, which the adapters use
+  # Optimized, keeping what matched code relies on that C leaves undefined.
+  if(NOT SOTC_PORT_SANITIZE)
+    target_compile_options(sotc_linked_game PRIVATE -O2 -fwrapv -fno-delete-null-pointer-checks
+      -fno-builtin -fno-strict-aliasing -fno-strict-float-cast-overflow -ftrivial-auto-var-init=zero)
+    set_property(TARGET sotc_linked_game PROPERTY C_COMPILER_LAUNCHER
+      "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/../tools/keep_statics.py")
+  endif()
   # Keep statics that only the data points at, for tools/port_link.py. Not in
   # files with system headers, whose inline functions would be emitted too.
   foreach(source ${SOTC_LINKED_SOURCES})

@@ -275,9 +275,18 @@ void nico_SmallKameStart(void);
 void nico_SmallLizardStart(void);
 void GexCutTail(void *actor);
 void AI_SetQuaternionFromGP(float *q, void *gp);
-void GexInitFunc(void *a, void *b, void *c, void *d, void *e);
-void GexCeilInitFunc(void *a, void *b, void *c, void *d, void *e);
-void GexWallInitFunc(void *a, void *b, void *c, void *d, void *e);
+/* The spawn callbacks' caller reads the geometry pointer they end with: the PS2
+ * leaves the callee's result in $v0. */
+#ifdef TARGET_PC
+#define GEX_RESULT void *
+#define GEX_RETURN return
+#else
+#define GEX_RESULT void
+#define GEX_RETURN
+#endif
+GEX_RESULT GexInitFunc(void *a, void *b, void *c, void *d, void *e);
+GEX_RESULT GexCeilInitFunc(void *a, void *b, void *c, void *d, void *e);
+GEX_RESULT GexWallInitFunc(void *a, void *b, void *c, void *d, void *e);
 void lizard_head(void);
 void lizard_chest(void *obj);
 void lizard_waist(void);
