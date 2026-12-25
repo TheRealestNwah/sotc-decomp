@@ -320,6 +320,27 @@ static void func_00064A88(void *unused, int value, signed char *p);
 static int func_00064AB8(void *a, void *b);
 static int func_00064D80(int v, IdPair40 *p);
 
+#ifdef TARGET_PC
+/* One block, in the Original's order: vectors are read across neighbouring
+ * variables, and an optimizer is free to reorder separate ones. */
+static struct {
+    Vec4 b10, b20;
+    float b30[5], b44, b48, b4c;
+    float b50[2], b58[2];
+    Vec4f b60, b70, b80;
+} D_00136B10_block __attribute__((aligned(16)));
+#define D_00136B10 D_00136B10_block.b10
+#define D_00136B20 D_00136B10_block.b20
+#define D_00136B30 D_00136B10_block.b30
+#define D_00136B44 D_00136B10_block.b44
+#define D_00136B48 D_00136B10_block.b48
+#define D_00136B4C D_00136B10_block.b4c
+#define D_00136B50 D_00136B10_block.b50
+#define D_00136B58 D_00136B10_block.b58
+#define D_00136B60 D_00136B10_block.b60
+#define D_00136B70 D_00136B10_block.b70
+#define D_00136B80 D_00136B10_block.b80
+#else
 static Vec4 D_00136B10 = { 0 };
 static Vec4 D_00136B20 = { 0 };
 /* Written as one block in the Original. 0x44 is three scalars because gcc 2.96 would align an array there to 8. */
@@ -332,6 +353,7 @@ static float D_00136B58[2] = {0};
 static Vec4f D_00136B60 = {0};
 static Vec4f D_00136B70 = {0};
 static Vec4f D_00136B80 = {0};
+#endif
 
 static inline void quatPosToMatrix(void *out, void *quat, void *pos)
 {
