@@ -15,7 +15,7 @@ from tools.progress import (
     loader_unmatched,
     module_functions,
     parked_functions,
-    port_groundwork,
+    port_milestones,
     read_sdk_routines,
     render_bars,
     render_sdk,
@@ -425,30 +425,38 @@ def test_render_sdk_adds_handwritten_asm_when_listed():
     assert line.endswith("Handwritten asm, classified and left out too: Loader 1, B 1.")
 
 
-ROADMAP_TEXT = """## Native port
+ROADMAP_TEXT = """## The road to 1.0
+### M2: cleanup
 - [x] not counted
-### Platform layer groundwork
-- [x] Disc reader
-- [ ] Owner records runs
+### M3: title
+**Phase A**
+- [x] Address space
+- [ ] Sound by hand
   over two lines
-- [x] Runtime core
-### After 1.0
-- [ ] Linux
+- [x] Recording
+- [x] Agrees
+### M4: first colossus
+### M5: playthrough
+- [ ] Error paths
+### M6: 1.0
+- [ ] 60 FPS
+## Native port
+- [x] not counted
 """
 
 
-def test_port_groundwork_counts_its_section_only():
-    assert port_groundwork(ROADMAP_TEXT) == (2, 3)
-    assert port_groundwork("# Roadmap\n- [x] other\n") == (0, 0)
+def test_port_milestones_counts_m3_to_m6():
+    assert port_milestones(ROADMAP_TEXT) == [("M3", 3, 4), ("M4", 0, 0), ("M5", 0, 1), ("M6", 0, 1)]
+    assert port_milestones("# Roadmap\n- [x] other\n") == []
 
 
-def test_native_port_row_reports_groundwork():
+def test_native_port_row_follows_milestones():
     a = {"A": Progress(1, 4, 0)}
     loader = Progress(2, 8, 0)
-    assert "| Native PC port | groundwork 2 | 3 items | 67% |" in render_table(a, loader, (2, 3))
+    port = port_milestones(ROADMAP_TEXT)
+    assert "| Native PC port | 0 | 4 milestones | 19% |" in render_table(a, loader, port)
     assert "| Native PC port | not started | - | 0% |" in render_table(a, loader)
-    bars = render_bars(a, loader, (2, 3))
-    assert "Native PC port" in bars and "(groundwork 2 of 3)" in bars
+    assert "19%   (M3: 3 of 4 items)" in render_bars(a, loader, port)
 
 
 def test_loader_unmatched_lists_game_code_without_c(tmp_path):
