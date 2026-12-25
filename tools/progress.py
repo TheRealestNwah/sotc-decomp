@@ -55,7 +55,7 @@ END = "<!-- progress:end -->"
 MODULES = ("KERNEL", "MANAGER", "GAMECORE")
 LOADER_FUNCTIONS_CSV = REPO / "config" / "loader_functions.csv"
 ROADMAP = REPO / "roadmap.md"
-PORT_SECTION = "### Platform layer groundwork"
+PORT_SECTION = re.compile(r"### (M[3-6]):")
 
 STT_FUNC = 2
 STT_OBJECT = 1
@@ -302,30 +302,50 @@ def read_module(xff: Path, handwritten: set[str] = frozenset()) -> tuple[dict[st
     return named, targets
 
 
-def port_groundwork(roadmap: str) -> tuple[int, int]:
-    """(ticked, total) checklist items under the roadmap's Platform layer
-    groundwork heading, the Native port work that can land before 1.0's
-    milestones (ADR 0003)."""
-    done = total = 0
+def port_milestones(roadmap: str) -> list[tuple[str, int, int]]:
+    """(name, ticked, total) checklist items of each Native port milestone,
+    M3 to M6 (ADR 0019). A milestone without a checklist has a total of 0."""
+    milestones: list[list] = []
     inside = False
     for line in roadmap.splitlines():
         if line.startswith("#"):
-            inside = line.strip() == PORT_SECTION
+            match = PORT_SECTION.match(line)
+            inside = match is not None
+            if match:
+                milestones.append([match[1], 0, 0])
         elif inside and line.startswith(("- [x]", "- [X]", "- [ ]")):
-            total += 1
-            done += line[3] in "xX"
-    return done, total
+            milestones[-1][2] += 1
+            milestones[-1][1] += line[3] in "xX"
+    return [tuple(m) for m in milestones]
 
 
-def port_cells(port: tuple[int, int] | None) -> tuple[str, str]:
+def port_percent(port: list[tuple[str, int, int]]) -> int:
+    """The milestones weigh the same, each by its share of ticked items."""
+    if not port:
+        return 0
+    return round(100 * sum(done / total for _, done, total in port if total) / len(port))
+
+
+def port_cells(port: list[tuple[str, int, int]] | None) -> tuple[str, str]:
     """The Native PC port row's Done and Total cells."""
-    if not port or not port[1]:
+    if not port:
         return "not started", "-"
-    return f"groundwork {port[0]}", f"{port[1]} items"
+    complete = sum(total > 0 and done == total for _, done, total in port)
+    return f"{complete}", f"{len(port)} milestones"
+
+
+def port_note(port: list[tuple[str, int, int]] | None) -> str:
+    """The first unfinished milestone, shown beside the port's bar."""
+    for name, done, total in port or []:
+        if not total:
+            return f"   ({name} in progress)"
+        if done < total:
+            return f"   ({name}: {done} of {total} items)"
+    return ""
 
 
 def render_table(
-    progress: dict[str, Progress], loader: Progress, port: tuple[int, int] | None = None
+    progress: dict[str, Progress], loader: Progress, port: list[tuple[str, int, int]] | None = None
 ) -> str:
     """Markdown progress table of Game code in the Loader and each Game module."""
 
@@ -365,9 +385,7 @@ def render_table(
             percent(done, total),
         )
     )
-    # The port itself is M3 onward; the row tracks its Platform layer
-    # groundwork until then.
-    lines.append(row("Native PC port", *port_cells(port), percent(*port) if port else 0))
+    lines.append(row("Native PC port", *port_cells(port), port_percent(port or [])))
     return "\n".join(lines)
 
 
@@ -385,7 +403,7 @@ def render_sdk(progress: dict[str, Progress], loader: Progress | None = None) ->
 
 
 def render_bars(
-    progress: dict[str, Progress], loader: Progress, port: tuple[int, int] | None = None
+    progress: dict[str, Progress], loader: Progress, port: list[tuple[str, int, int]] | None = None
 ) -> str:
     """Text progress bars using the same function totals as the status table."""
     done = sum(p.matched for p in progress.values())
@@ -405,11 +423,7 @@ def render_bars(
             "```",
             row("Matching decompilation", module_percent, "   (Game modules)"),
             row("Loader as matching C", loader_percent),
-            row(
-                "Native PC port",
-                0,
-                f"   (groundwork {port[0]} of {port[1]})" if port and port[1] else "",
-            ),
+            row("Native PC port", port_percent(port or []), port_note(port)),
             "```",
         ]
     )
@@ -692,7 +706,7 @@ def main(argv: list[str] | None = None) -> int:
     loader = loader_progress(
         LOADER_FUNCTIONS_CSV, REPO / "src" / "loader", handwritten.get("LOADER", set())
     )
-    port = port_groundwork(ROADMAP.read_text(encoding="utf-8"))
+    port = port_milestones(ROADMAP.read_text(encoding="utf-8"))
     table = render_table(progress, loader, port)
     README.write_text(
         update_readme(
