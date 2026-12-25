@@ -480,13 +480,10 @@ static void transfer_done(struct gs_translator *t, int local, uint32_t dbp, uint
         t->sink.transfer(t->sink.user, &tr, t->vram);
 }
 
-static void image_pixel(struct gs_translator *t, uint32_t value)
+/* Moves past n pixels of the current row. */
+static void image_advance(struct gs_translator *t, int n)
 {
-    if (!t->image.active)
-        return;
-    gs_vram_write(t->vram, t->image.dbp, t->image.dbw, t->image.dpsm, t->image.x0 + t->image.x,
-        t->image.y0 + t->image.y, value);
-    if (++t->image.x >= t->image.w) {
+    if ((t->image.x += n) >= t->image.w) {
         t->image.x = 0;
         if (++t->image.y >= t->image.h) {
             t->image.active = 0;
@@ -496,6 +493,15 @@ static void image_pixel(struct gs_translator *t, uint32_t value)
     }
 }
 
+static void image_pixel(struct gs_translator *t, uint32_t value)
+{
+    if (!t->image.active)
+        return;
+    gs_vram_write(t->vram, t->image.dbp, t->image.dbw, t->image.dpsm, t->image.x0 + t->image.x,
+        t->image.y0 + t->image.y, value);
+    image_advance(t, 1);
+}
+
 static void image_bytes(struct gs_translator *t, const uint8_t *data, size_t n)
 {
     t->stats.transfer_bytes += n;
@@ -503,6 +509,18 @@ static void image_bytes(struct gs_translator *t, const uint8_t *data, size_t n)
         return;
     unsigned bpp = gs_psm_bpp(t->image.dpsm);
     for (size_t i = 0; i < n && t->image.active; i++) {
+        /* Whole pixels up to the row's end at once. */
+        if (!t->image.acc_bytes) {
+            size_t run = (n - i) * 8 / bpp, left = (size_t)(t->image.w - t->image.x);
+            if (run > left)
+                run = left;
+            if (run && gs_vram_write_run(t->vram, t->image.dbp, t->image.dbw, t->image.dpsm,
+                           t->image.x0 + t->image.x, t->image.y0 + t->image.y, (int)run, data + i)) {
+                image_advance(t, (int)run);
+                i += run * bpp / 8 - 1;
+                continue;
+            }
+        }
         if (bpp == 4) {
             image_pixel(t, data[i] & 0xF);
             image_pixel(t, data[i] >> 4);

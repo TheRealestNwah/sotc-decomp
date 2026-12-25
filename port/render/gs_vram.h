@@ -31,6 +31,14 @@ uint32_t gs_vram_read(const uint8_t *vram, uint32_t bp, uint32_t bw, unsigned ps
 void gs_vram_write(uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int x, int y, uint32_t value);
 
 /*
+ * Writes n pixels of one row from packed transfer data, as n gs_vram_write
+ * calls would. Returns 0, writing nothing, for a mode or count it leaves to
+ * those calls.
+ */
+int gs_vram_write_run(uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int x, int y, int n,
+    const uint8_t *data);
+
+/*
  * Byte offset into VRAM of the pixel's storage unit, for tests and for checking
  * which blocks a transfer touches. For 4-bit modes it is the byte that holds
  * the nibble; *nibble (if not NULL) says which half (0 low, 1 high).
