@@ -174,7 +174,11 @@ struct gs_translator {
         uint32_t acc, acc_bytes;
     } image;
 
+    /* batch_pipe is the state of pipe_prim's primitives while pipe_valid: a
+     * register write that could change it clears the flag. */
     struct gs_pipe batch_pipe;
+    uint64_t pipe_prim;
+    int pipe_valid, pipe_approx;
     struct gs_vertex *batch;
     uint32_t batch_count, batch_prims;
 
