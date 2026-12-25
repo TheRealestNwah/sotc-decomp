@@ -150,6 +150,17 @@ static void test_batching(void)
     CHECK_EQ(rec.batches, 2);
     CHECK_EQ(rec.pipe[1].fbp, 8u);
     CHECK_EQ(t.stats.batches, 2u);
+
+    /* TEX2 changes the state too, though it isn't a plain register write. */
+    uint64_t textured = gs_prim(GS_PRIM_SPRITE, 0, 1, 0, 0, 0, 0);
+    start();
+    sprite(textured, 0, 0, 1, 1, 1);
+    ad_tag(1);
+    gif_ad(&g, GS_TEX2_1, (uint64_t)GS_PSMT8 << 20);
+    sprite(textured, 2, 2, 3, 3, 1);
+    send_gif();
+    gs_translator_flush(&t);
+    CHECK_EQ(rec.batches, 2);
 }
 
 /* Four vertices at x = 0..3 through a strip or fan; returns how many were emitted, with their x in xs. */

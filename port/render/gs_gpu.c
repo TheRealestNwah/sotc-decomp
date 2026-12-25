@@ -740,7 +740,7 @@ static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gp
     struct gs_tex_regs key = { p->tex0, p->texa, p->texclut };
     for (int i = 0; i < MAX_TEXTURES; i++) {
         struct texture_entry *t = &gpu->textures[i];
-        if (t->used && !t->stale && memcmp(&t->key, &key, sizeof(key)) == 0) {
+        if (t->used && !t->stale && t->key.tex0 == key.tex0 && memcmp(&t->key, &key, sizeof(key)) == 0) {
             gs_gpu_plan_texture(plan, t->width, t->height, 0, psm);
             *tex = t->tex;
             return 0;

@@ -176,6 +176,7 @@ void gs_translator_load(struct gs_translator *t, const struct gs_freeze *f, cons
     if (privregs)
         memcpy(t->privregs, privregs, GS_PRIV_SIZE);
     t->queued = 0;
+    t->pipe_valid = 0;
 }
 
 /* ---- batching ---- */
@@ -249,7 +250,7 @@ static void build_pipe(struct gs_translator *t, uint64_t prim, int topology, str
 
     if (GS_FIELD(prim, 6, 1) || GS_FIELD(prim, 7, 1)) {
         if (!gs_blend_map(r[GS_ALPHA_1 + ctx], &p->blend))
-            t->stats.blend_approx++;
+            t->pipe_approx = 1;
         p->pabe = (uint8_t)(r[GS_PABE] & 1);
     }
 
@@ -287,24 +288,32 @@ static void build_pipe(struct gs_translator *t, uint64_t prim, int topology, str
 
 static void emit(struct gs_translator *t, uint64_t prim, int topology, const struct gs_vertex *v, uint32_t n)
 {
-    struct gs_pipe p;
-    build_pipe(t, prim, topology, &p);
-    if (t->batch_count && (memcmp(&p, &t->batch_pipe, sizeof(p)) != 0 || t->batch_count + n > GS_BATCH_MAX_VERTICES))
-        gs_translator_flush(t);
-    if (!t->batch_count)
+    /* Building and comparing the state for every primitive costs more than the rest. */
+    if (!t->pipe_valid || prim != t->pipe_prim || topology != t->batch_pipe.topology) {
+        struct gs_pipe p;
+        t->pipe_approx = 0;
+        build_pipe(t, prim, topology, &p);
+        if (t->batch_count && memcmp(&p, &t->batch_pipe, sizeof(p)) != 0)
+            gs_translator_flush(t);
         memcpy(&t->batch_pipe, &p, sizeof(p));
+        t->pipe_prim = prim;
+        t->pipe_valid = 1;
+    }
+    if (t->batch_count + n > GS_BATCH_MAX_VERTICES)
+        gs_translator_flush(t);
+    t->stats.blend_approx += (unsigned)t->pipe_approx;
     memcpy(t->batch + t->batch_count, v, sizeof(*v) * n);
     t->batch_count += n;
     t->batch_prims++;
     t->stats.primitives[GS_FIELD(prim, 0, 3)]++;
 
-    uint32_t mask = p.fbmsk;
+    uint32_t mask = t->batch_pipe.fbmsk;
     for (int i = 0; i < 4; i++, mask >>= 8)
         if ((mask & 0xFF) != 0 && (mask & 0xFF) != 0xFF) {
             t->stats.fbmsk_partial++;
             break;
         }
-    if (!p.colclamp && p.blend.enable)
+    if (!t->batch_pipe.colclamp && t->batch_pipe.blend.enable)
         t->stats.colclamp_off++;
 }
 
@@ -625,6 +634,7 @@ void gs_translator_write(struct gs_translator *t, uint32_t reg, uint64_t value)
         const uint64_t mask = 0x3Full << 20 | ~0ull << 37;
         uint64_t *tex0 = &t->regs[GS_TEX0_1 + (reg - GS_TEX2_1)];
         *tex0 = (*tex0 & ~mask) | (value & mask);
+        t->pipe_valid = 0;
         return;
     }
     case GS_TRXDIR:
@@ -639,10 +649,14 @@ void gs_translator_write(struct gs_translator *t, uint32_t reg, uint64_t value)
         return;
     }
     default:
-        if (reg < GS_REG_COUNT)
+        if (reg < GS_REG_COUNT) {
+            /* The vertex attributes change all the time and are no part of the state. */
+            if (t->regs[reg] != value && reg != GS_RGBAQ && reg != GS_ST && reg != GS_UV && reg != GS_FOG)
+                t->pipe_valid = 0;
             t->regs[reg] = value;
-        else
+        } else {
             t->stats.unknown_regs++;
+        }
         return;
     }
 }
