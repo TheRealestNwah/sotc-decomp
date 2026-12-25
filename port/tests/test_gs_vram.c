@@ -57,6 +57,41 @@ static void check_roundtrip(uint8_t *vram, unsigned psm)
     CHECK(ok);
 }
 
+/* A run of pixels leaves memory as writing them one at a time does, whatever
+ * block it starts in and past the wrap at 2048. */
+static void check_run(uint8_t *vram, unsigned psm)
+{
+    static uint8_t data[300 * 4];
+    uint8_t *one = malloc(GS_VRAM_SIZE);
+    uint32_t s = 11 * psm + 1;
+    unsigned bpp = gs_psm_bpp(psm);
+    int ok = 1;
+    CHECK(one != NULL);
+    for (int i = 0; i < 200 && one; i++) {
+        int x = (int)(next_random(&s) % 2048), y = (int)(next_random(&s) % 4096), n = 1 + (int)(next_random(&s) % 300);
+        if (bpp == 4)
+            n += n & 1;
+        for (size_t k = 0; k < sizeof(data); k++)
+            data[k] = (uint8_t)next_random(&s);
+        memset(vram, 0x5A, GS_VRAM_SIZE);
+        memset(one, 0x5A, GS_VRAM_SIZE);
+        CHECK(gs_vram_write_run(vram, 0x40, 4, psm, x, y, n, data));
+        for (int k = 0; k < n; k++) {
+            uint32_t value = 0;
+            if (bpp == 4)
+                value = data[k / 2] >> (k & 1) * 4 & 0xF;
+            else
+                memcpy(&value, data + k * bpp / 8, bpp / 8);
+            gs_vram_write(one, 0x40, 4, psm, x + k, y, value);
+        }
+        ok &= !memcmp(vram, one, GS_VRAM_SIZE);
+    }
+    if (!ok)
+        fprintf(stderr, "run failed for psm 0x%02X\n", psm);
+    CHECK(ok);
+    free(one);
+}
+
 /* A decoded texture is what reading it pixel by pixel gives, whatever its size
  * and place: indices go through the CLUT, direct colours through TEXA. */
 static void check_decode(uint8_t *vram, unsigned psm)
@@ -218,6 +253,10 @@ int main(void)
     /* Unknown modes decode to transparent black and fail. */
     regs.tex0 = 0x07ull << 20;
     CHECK_EQ(gs_decode_texture(vram, &regs, rgba), -1);
+
+    static const unsigned runs[] = { GS_PSMCT32, GS_PSMCT16, GS_PSMCT16S, GS_PSMT8, GS_PSMT4 };
+    for (size_t i = 0; i < sizeof(runs) / sizeof(runs[0]); i++)
+        check_run(vram, runs[i]);
 
     free(vram);
     return check_finish("test_gs_vram");

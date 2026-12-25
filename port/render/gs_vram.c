@@ -301,6 +301,62 @@ void gs_vram_write(uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int x,
     }
 }
 
+int gs_vram_write_run(uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int x, int y, int n,
+    const uint8_t *data)
+{
+    int width; /* pixels of one block in a row */
+    switch (psm) {
+    case GS_PSMCT32:
+        width = 8;
+        break;
+    case GS_PSMCT16:
+    case GS_PSMCT16S:
+    case GS_PSMT8:
+        width = 16;
+        break;
+    case GS_PSMT4:
+        if (n & 1) /* half a byte of data */
+            return 0;
+        width = 32;
+        break;
+    default:
+        return 0;
+    }
+    y &= 2047;
+    for (int i = 0; i < n;) {
+        int px = (x + i) & 2047, first = px & (width - 1), end = width;
+        if (end > first + n - i)
+            end = first + n - i;
+        /* The block's address once, then the column table along the row. */
+        uint32_t at = gs_vram_offset(bp, bw, psm, px - first, y, NULL);
+        if (psm == GS_PSMCT32) {
+            const uint8_t *column = column32[y & 7];
+            uint8_t *block = vram + at - column[0] * 4;
+            for (int k = first; k < end; k++, i++)
+                memcpy(block + column[k] * 4, data + i * 4, 4);
+        } else if (psm == GS_PSMT8) {
+            const uint8_t *column = column8[y & 15];
+            uint8_t *block = vram + at - column[0];
+            for (int k = first; k < end; k++, i++)
+                block[column[k]] = data[i];
+        } else if (psm == GS_PSMT4) {
+            const uint16_t *column = column4[y & 15];
+            uint8_t *block = vram + at - column[0] / 2;
+            for (int k = first; k < end; k++, i++) {
+                unsigned value = data[i / 2] >> (i & 1) * 4 & 0xF, shift = (column[k] & 1) * 4;
+                uint8_t *byte = block + column[k] / 2;
+                *byte = (uint8_t)((*byte & ~(0xF << shift)) | value << shift);
+            }
+        } else {
+            const uint8_t *column = column16[y & 7];
+            uint8_t *block = vram + at - column[0] * 2;
+            for (int k = first; k < end; k++, i++)
+                memcpy(block + column[k] * 2, data + i * 2, 2);
+        }
+    }
+    return 1;
+}
+
 void gs_tex_size(uint64_t tex0, int *width, int *height)
 {
     unsigned tw = GS_FIELD(tex0, 26, 4), th = GS_FIELD(tex0, 30, 4);
