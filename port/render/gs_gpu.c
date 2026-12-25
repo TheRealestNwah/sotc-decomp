@@ -113,6 +113,12 @@ struct gs_gpu {
     SDL_GPUTexture **release; /* textures to release once the flush is submitted */
     int release_count, release_cap;
 
+    /* Kept from flush to flush and cycled: creating a buffer costs far more
+     * than filling one. */
+    SDL_GPUBuffer *vertex_buffer;
+    SDL_GPUTransferBuffer *upload_buffer;
+    uint32_t vertex_buffer_size, upload_buffer_size;
+
     SDL_GPUFence *fence; /* the last submission */
     SDL_GPUTexture *frame;
     int frame_width, frame_height;
@@ -469,6 +475,10 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
         SDL_ReleaseGPUGraphicsPipeline(d, gpu->pipelines[i].pipeline);
     if (gpu->depth_load)
         SDL_ReleaseGPUGraphicsPipeline(d, gpu->depth_load);
+    if (gpu->vertex_buffer)
+        SDL_ReleaseGPUBuffer(d, gpu->vertex_buffer);
+    if (gpu->upload_buffer)
+        SDL_ReleaseGPUTransferBuffer(d, gpu->upload_buffer);
     SDL_ReleaseGPUTexture(d, gpu->frame);
     SDL_ReleaseGPUTexture(d, gpu->dummy);
     if (gpu->sampler)
@@ -1096,6 +1106,16 @@ static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer 
         SDL_EndGPURenderPass(pass);
 }
 
+/* A buffer's size for `need` bytes: the next power of two, so it is rarely
+ * created again. */
+static uint32_t buffer_size(uint32_t need)
+{
+    uint32_t size = 1u << 20;
+    while (size < need)
+        size *= 2;
+    return size;
+}
+
 int gs_gpu_flush(struct gs_gpu *gpu)
 {
     if (gpu->op_count == 0 && gpu->upload_count == 0)
@@ -1107,34 +1127,40 @@ int gs_gpu_flush(struct gs_gpu *gpu)
         status = -1;
     }
 
-    SDL_GPUBuffer *vertex_buffer = NULL;
-    SDL_GPUTransferBuffer *upload = NULL;
     uint32_t vertex_bytes = gpu->vertex_count * (uint32_t)sizeof(struct gs_gpu_vertex);
     uint32_t vertex_offset = ((uint32_t)gpu->staging_size + STAGING_ALIGN - 1) & ~(uint32_t)(STAGING_ALIGN - 1);
     uint32_t upload_bytes = vertex_bytes ? vertex_offset + vertex_bytes : (uint32_t)gpu->staging_size;
-    if (cmd && vertex_bytes) {
+    if (cmd && vertex_bytes && vertex_bytes > gpu->vertex_buffer_size) {
         SDL_GPUBufferCreateInfo bi;
         memset(&bi, 0, sizeof(bi));
         bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-        bi.size = vertex_bytes;
-        vertex_buffer = SDL_CreateGPUBuffer(gpu->device, &bi);
-        if (!vertex_buffer) {
+        bi.size = buffer_size(vertex_bytes);
+        if (gpu->vertex_buffer)
+            SDL_ReleaseGPUBuffer(gpu->device, gpu->vertex_buffer);
+        gpu->vertex_buffer = SDL_CreateGPUBuffer(gpu->device, &bi);
+        gpu->vertex_buffer_size = gpu->vertex_buffer ? bi.size : 0;
+        if (!gpu->vertex_buffer) {
             fail(gpu, "vertex buffer");
             status = -1;
         }
     }
     if (cmd && status == 0 && upload_bytes) {
-        SDL_GPUTransferBufferCreateInfo ti;
-        memset(&ti, 0, sizeof(ti));
-        ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        ti.size = upload_bytes;
-        upload = SDL_CreateGPUTransferBuffer(gpu->device, &ti);
-        uint8_t *dst = upload ? SDL_MapGPUTransferBuffer(gpu->device, upload, false) : NULL;
+        if (upload_bytes > gpu->upload_buffer_size) {
+            SDL_GPUTransferBufferCreateInfo ti;
+            memset(&ti, 0, sizeof(ti));
+            ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            ti.size = buffer_size(upload_bytes);
+            if (gpu->upload_buffer)
+                SDL_ReleaseGPUTransferBuffer(gpu->device, gpu->upload_buffer);
+            gpu->upload_buffer = SDL_CreateGPUTransferBuffer(gpu->device, &ti);
+            gpu->upload_buffer_size = gpu->upload_buffer ? ti.size : 0;
+        }
+        uint8_t *dst = gpu->upload_buffer ? SDL_MapGPUTransferBuffer(gpu->device, gpu->upload_buffer, true) : NULL;
         if (dst) {
             memcpy(dst, gpu->staging, (size_t)gpu->staging_size);
             if (vertex_bytes)
                 memcpy(dst + vertex_offset, gpu->vertices, vertex_bytes);
-            SDL_UnmapGPUTransferBuffer(gpu->device, upload);
+            SDL_UnmapGPUTransferBuffer(gpu->device, gpu->upload_buffer);
         } else {
             fail(gpu, "upload buffer");
             status = -1;
@@ -1144,15 +1170,15 @@ int gs_gpu_flush(struct gs_gpu *gpu)
     if (cmd && status == 0) {
         SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         if (vertex_bytes) {
-            SDL_GPUTransferBufferLocation from = { upload, vertex_offset };
-            SDL_GPUBufferRegion to = { vertex_buffer, 0, vertex_bytes };
-            SDL_UploadToGPUBuffer(copy, &from, &to, false);
+            SDL_GPUTransferBufferLocation from = { gpu->upload_buffer, vertex_offset };
+            SDL_GPUBufferRegion to = { gpu->vertex_buffer, 0, vertex_bytes };
+            SDL_UploadToGPUBuffer(copy, &from, &to, true);
         }
         for (int i = 0; i < gpu->upload_count; i++) {
             const struct upload *u = &gpu->uploads[i];
             SDL_GPUTextureTransferInfo from;
             memset(&from, 0, sizeof(from));
-            from.transfer_buffer = upload;
+            from.transfer_buffer = gpu->upload_buffer;
             from.offset = u->offset;
             from.pixels_per_row = (Uint32)u->w;
             from.rows_per_layer = (Uint32)u->h;
@@ -1167,7 +1193,7 @@ int gs_gpu_flush(struct gs_gpu *gpu)
             SDL_UploadToGPUTexture(copy, &from, &to, false);
         }
         SDL_EndGPUCopyPass(copy);
-        replay(gpu, cmd, vertex_buffer);
+        replay(gpu, cmd, gpu->vertex_buffer);
     }
 
     if (cmd) {
@@ -1187,10 +1213,6 @@ int gs_gpu_flush(struct gs_gpu *gpu)
     }
 
     /* Releases wait for the GPU inside SDL. */
-    if (vertex_buffer)
-        SDL_ReleaseGPUBuffer(gpu->device, vertex_buffer);
-    if (upload)
-        SDL_ReleaseGPUTransferBuffer(gpu->device, upload);
     for (int i = 0; i < gpu->op_count; i++)
         if (gpu->ops[i].source)
             SDL_ReleaseGPUTexture(gpu->device, gpu->ops[i].source);
