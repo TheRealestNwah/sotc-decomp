@@ -278,7 +278,7 @@ static void write_state(struct run *r)
             "\"pad_manager_head\": \"",
             frame, opFlag, (unsigned)B_001885F0, (unsigned)opflowAdvertiseDemoStat, D_0017B274,
             (unsigned)titleDemoFinishFlag, camera[0], camera[1], camera[2]);
-    for (int i = 0; i < 64; i++)
+    for (int i = 0; i < 96; i++)
         fprintf(r->state, "%02x", padManagerData[i]);
     fprintf(r->state, "\"}}\n");
     fflush(r->state);
