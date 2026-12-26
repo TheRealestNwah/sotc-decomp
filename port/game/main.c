@@ -36,6 +36,7 @@
 #include "vu1_mc_solid_water.h"
 #ifdef SOTC_PORT_SDL
 #include "gs_gpu.h"
+#include "sdl_gs_thread.h"
 #include "sdk_sg2_sdl.h"
 #include "sdl_platform.h"
 #endif
@@ -305,6 +306,9 @@ static int step(void *user, const Ps2PadState *host)
     }
     sdk_pad_set(0, &r->pad);
     ee_kernel_run();
+#ifdef SOTC_PORT_SDL
+    gs_thread_sync(); /* before the picture and the GS interrupt are read */
+#endif
     if (r->state)
         write_state(r);
     if (r->every && r->screenshot && r->i % r->every == 0) { /* file.ppm.<frame> */
@@ -337,7 +341,7 @@ int main(int argc, char **argv)
     struct run r = {.button = PAD_CROSS};
     const char *saves = NULL;
     static char save_root[1024];
-    int window = 0, draw = 1;
+    int window = 0, draw = 1, gs_on_thread = 1;
 #ifdef SOTC_PORT_SDL
     struct sdk_sg2_sdl *sound = NULL;
 #endif
@@ -360,6 +364,8 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "--draw"))
             draw = strcmp(argv[i + 1], "off") != 0; /* off: faster runs without pictures */
+        else if (!strcmp(argv[i], "--gs-thread"))
+            gs_on_thread = strcmp(argv[i + 1], "off") != 0;
         else if (!strcmp(argv[i], "--saves"))
             saves = argv[i + 1];
         else if (!strcmp(argv[i], "--tap"))
@@ -372,7 +378,7 @@ int main(int argc, char **argv)
             r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2] [--gs-thread on|off]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
@@ -414,6 +420,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "can't start graphics or sound\n");
         return 1;
     }
+#ifdef SOTC_PORT_SDL
+    if (gs_on_thread && gs_thread_start(sdk_gs_translator()))
+        fprintf(stderr, "drawing on the game's thread: %s\n", SDL_GetError());
+#else
+    (void)gs_on_thread;
+#endif
 
     param.entry = start_kernel;
     param.initPriority = 2;
@@ -425,6 +437,9 @@ int main(int argc, char **argv)
 #endif
         while (step(&r, NULL))
             ;
+#ifdef SOTC_PORT_SDL
+    gs_thread_stop();
+#endif
     printf("port: ran %lu frames; DMA: %llu sends, %llu tags, %llu errors; VU1: %llu calls (%llu translated), %llu failed; drew %llu pixels\n",
            r.i, (unsigned long long)sdk_dma_stats()->sends, (unsigned long long)sdk_dma_stats()->tags,
            (unsigned long long)sdk_dma_stats()->errors, (unsigned long long)sdk_vif_stats()->runs,
