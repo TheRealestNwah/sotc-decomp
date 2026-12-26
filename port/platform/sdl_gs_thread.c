@@ -1,4 +1,4 @@
-#include "gs_thread.h"
+#include "sdl_gs_thread.h"
 
 #include "gs_translate.h"
 

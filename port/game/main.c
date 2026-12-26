@@ -36,7 +36,7 @@
 #include "vu1_mc_solid_water.h"
 #ifdef SOTC_PORT_SDL
 #include "gs_gpu.h"
-#include "gs_thread.h"
+#include "sdl_gs_thread.h"
 #include "sdk_sg2_sdl.h"
 #include "sdl_platform.h"
 #endif

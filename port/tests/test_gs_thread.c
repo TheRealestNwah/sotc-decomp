@@ -1,5 +1,5 @@
 /* The GS thread draws the same batches, in the same order, as no thread. */
-#include "gs_thread.h"
+#include "sdl_gs_thread.h"
 #include "gs_translate.h"
 
 #include "check.h"

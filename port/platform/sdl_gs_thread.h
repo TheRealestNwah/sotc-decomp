@@ -4,8 +4,8 @@
  * the thread; call gs_thread_sync() before anything else touches the translator
  * or its backend.
  */
-#ifndef SOTC_PORT_PLATFORM_GS_THREAD_H
-#define SOTC_PORT_PLATFORM_GS_THREAD_H
+#ifndef SOTC_PORT_PLATFORM_SDL_GS_THREAD_H
+#define SOTC_PORT_PLATFORM_SDL_GS_THREAD_H
 
 struct gs_translator;
 

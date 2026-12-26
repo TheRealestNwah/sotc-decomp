@@ -179,7 +179,7 @@ if(SOTC_PORT_SDL)
     FetchContent_MakeAvailable(SDL3)
   endif()
 
-  add_library(sotc_platform_sdl STATIC platform/sdl_platform.c platform/gs_thread.c)
+  add_library(sotc_platform_sdl STATIC platform/sdl_platform.c platform/sdl_gs_thread.c)
   target_link_libraries(sotc_platform_sdl PUBLIC sotc_platform sotc_render SDL3::SDL3)
   target_compile_options(sotc_platform_sdl PRIVATE ${SOTC_PORT_WARNINGS})
 

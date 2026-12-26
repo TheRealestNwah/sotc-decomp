@@ -185,7 +185,7 @@ struct gs_translator {
     struct gs_sink sink;
     struct gs_stats stats;
 
-    /* Set to run GIF data elsewhere (platform/gs_thread.h): gs_translator_gif()
+    /* Set to run GIF data elsewhere (platform/sdl_gs_thread.h): gs_translator_gif()
      * hands it to feed, and a vsync calls sync first. */
     void (*feed)(int path, const uint8_t *data, size_t size);
     void (*sync)(void);
