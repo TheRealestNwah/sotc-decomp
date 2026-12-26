@@ -253,11 +253,12 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   target_include_directories(sotc_linked_game PRIVATE "${PROJECT_SOURCE_DIR}/../include" vu0 sdk runtime)
   set_target_properties(sotc_linked_game PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
   target_compile_options(sotc_linked_game PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>
-    -g -Dqsort=game_qsort -Datanf=game_atanf -Dsinf=game_sinf) # the CRT has its own, which the adapters use
+    -g -Dqsort=game_qsort -Datanf=game_atanf -Dsinf=game_sinf -Dsqrtf=__builtin_sqrtf) # the CRT has its own, which the adapters use; no sqrtf to link
   # Optimized, keeping what matched code relies on that C leaves undefined.
   if(NOT SOTC_PORT_SANITIZE)
     target_compile_options(sotc_linked_game PRIVATE -O2 -fwrapv -fno-delete-null-pointer-checks
-      -fno-builtin -fno-strict-aliasing -fno-strict-float-cast-overflow -ftrivial-auto-var-init=zero)
+      -fno-builtin -fno-strict-aliasing -fno-strict-float-cast-overflow -ftrivial-auto-var-init=zero
+      -fno-math-errno) # VU0's square roots stay instructions: x86 has no sqrtf to call
     set_property(TARGET sotc_linked_game PROPERTY C_COMPILER_LAUNCHER
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/../tools/keep_statics.py")
   endif()
@@ -290,7 +291,8 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
   set_target_properties(sotc_loader_c PROPERTIES C_STANDARD 90 C_EXTENSIONS ON)
   target_compile_definitions(sotc_loader_c PRIVATE TARGET_PC)
   target_include_directories(sotc_loader_c PRIVATE "${PROJECT_SOURCE_DIR}/../include")
-  target_compile_options(sotc_loader_c PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS>)
+  # Unoptimized in every build type: nothing here is on a frame's path.
+  target_compile_options(sotc_loader_c PRIVATE $<TARGET_PROPERTY:sotc_game,COMPILE_OPTIONS> -O0)
   foreach(lib sotc_loader sotc_loader_c)
     target_compile_options(${lib} PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/game/loader_names.h")
   endforeach()
@@ -309,7 +311,8 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     COMMAND_EXPAND_LISTS VERBATIM)
   add_executable(sotc EXCLUDE_FROM_ALL game/main.c ${SOTC_LINK_GENERATED}
     $<TARGET_OBJECTS:sotc_linked_game>)
-  target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS})
+  # Game code declares sprintf and vsprintf itself; the CRT only has them inline.
+  target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS} legacy_stdio_definitions)
   if(SOTC_PORT_SDL)
     target_link_libraries(sotc PRIVATE sotc_platform_sdl sotc_sound_sdl sotc_render_gpu)
     target_compile_definitions(sotc PRIVATE SOTC_PORT_SDL)
