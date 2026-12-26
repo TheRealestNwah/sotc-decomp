@@ -184,6 +184,11 @@ struct gs_translator {
 
     struct gs_sink sink;
     struct gs_stats stats;
+
+    /* Set to run GIF data elsewhere (platform/gs_thread.h): gs_translator_gif()
+     * hands it to feed, and a vsync calls sync first. */
+    void (*feed)(int path, const uint8_t *data, size_t size);
+    void (*sync)(void);
 };
 
 /* Returns 0, or -1 if out of memory. Starts with zeroed VRAM and registers. */
@@ -195,6 +200,8 @@ void gs_translator_load(struct gs_translator *t, const struct gs_freeze *freeze,
 
 /* Feeds GIF data for a path (1, 2 or 3). Tags may span calls. */
 void gs_translator_gif(struct gs_translator *t, int path, const uint8_t *data, size_t size);
+/* The same, here and now: for whoever set feed. */
+void gs_translator_gif_run(struct gs_translator *t, int path, const uint8_t *data, size_t size);
 
 /* Writes one GS register as an A+D write would. */
 void gs_translator_write(struct gs_translator *t, uint32_t reg, uint64_t value);

@@ -179,8 +179,8 @@ if(SOTC_PORT_SDL)
     FetchContent_MakeAvailable(SDL3)
   endif()
 
-  add_library(sotc_platform_sdl STATIC platform/sdl_platform.c)
-  target_link_libraries(sotc_platform_sdl PUBLIC sotc_platform SDL3::SDL3)
+  add_library(sotc_platform_sdl STATIC platform/sdl_platform.c platform/gs_thread.c)
+  target_link_libraries(sotc_platform_sdl PUBLIC sotc_platform sotc_render SDL3::SDL3)
   target_compile_options(sotc_platform_sdl PRIVATE ${SOTC_PORT_WARNINGS})
 
   # Opens the window and prints the pad state, to check the mapping by hand.
@@ -488,6 +488,12 @@ if(BUILD_TESTING)
   # The GPU backend against the reference backend. Exits 77 (skipped) when
   # no GPU device can be created, as on CI.
   if(SOTC_PORT_SDL)
+    add_executable(test_gs_thread tests/test_gs_thread.c)
+    target_link_libraries(test_gs_thread PRIVATE sotc_platform_sdl)
+    target_include_directories(test_gs_thread PRIVATE tests)
+    target_compile_options(test_gs_thread PRIVATE ${SOTC_PORT_WARNINGS})
+    add_test(NAME test_gs_thread COMMAND test_gs_thread WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
     add_executable(test_gs_gpu tests/test_gs_gpu.c)
     target_link_libraries(test_gs_gpu PRIVATE sotc_render_gpu)
     target_include_directories(test_gs_gpu PRIVATE tests)

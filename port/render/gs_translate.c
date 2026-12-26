@@ -770,6 +770,14 @@ static void gif_qword(struct gs_translator *t, struct gs_gif_path *p, const uint
 
 void gs_translator_gif(struct gs_translator *t, int path, const uint8_t *data, size_t size)
 {
+    if (t->feed)
+        t->feed(path, data, size);
+    else
+        gs_translator_gif_run(t, path, data, size);
+}
+
+void gs_translator_gif_run(struct gs_translator *t, int path, const uint8_t *data, size_t size)
+{
     if (path < 1 || path > 3)
         return;
     struct gs_gif_path *p = &t->path[path];
@@ -798,6 +806,8 @@ void gs_translator_gif(struct gs_translator *t, int path, const uint8_t *data, s
 
 void gs_translator_vsync(struct gs_translator *t, int field)
 {
+    if (t->sync)
+        t->sync();
     gs_translator_flush(t);
     t->stats.vsyncs++;
     struct gs_display d = { t->privregs, field };
