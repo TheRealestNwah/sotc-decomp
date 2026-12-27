@@ -4356,8 +4356,15 @@ drop:
 /* Attaches to or detaches from the node or partner the kite is perched on. */
 static void kiteUpdatePerch(SmallKite *o)
 {
+#ifdef TARGET_PC
+    /* The port can't reach a static by its asm name: it linked a stub function there, and the
+     * game read its code as the height. */
+#define noHeight farthest
+    static const float farthest = 3.4028234663852886e+38f; /* FLT_MAX */
+#else
     static const float farthest __asm__("noHeight") = 3.4028234663852886e+38f; /* FLT_MAX */
     extern float noHeight; /* the same word; gcc folds loads through the static */
+#endif
     int thr = (int)isysGetThisSubThread();
     ObjLayout *lay;
     ObjCharacter *chr;
@@ -4733,8 +4740,15 @@ static inline void projectOnLine(Vec4 *out, Vec4 *pos, Vec4 *a, Vec4 *b, float y
 /* Main movement of the large state machine: velocity, orientation, ground and path handling. */
 static void kiteExecPathState(MoveKite *w)
 {
+#ifdef TARGET_PC
+    /* The port can't reach a static by its asm name: it linked a stub function there, and the
+     * game read its code as the height. */
+#define farthestHeight farthest
+    static const float farthest = 3.4028234663852886e+38f; /* FLT_MAX */
+#else
     static const float farthest __asm__("farthestHeight") = 3.4028234663852886e+38f; /* FLT_MAX */
     extern const float farthestHeight; /* the same word; gcc folds loads through the static */
+#endif
     Vec4 s10;
     Vec4 s20;
     Vec4 s30;
