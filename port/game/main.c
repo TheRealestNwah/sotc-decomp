@@ -57,6 +57,7 @@ extern unsigned char padManagerData[];
 extern unsigned int opFlag, D_0017B274;
 extern int B_001885F0, opflowAdvertiseDemoStat, titleDemoFinishFlag;
 extern char B_0019FD40[]; /* the main camera's context */
+extern float D_0017B670[]; /* the world position the camera follows */
 extern void padsysInit(void);
 extern void port_find_import_sites(const ModuleData *const *modules, int count);
 extern char __loader_version_id__[];
@@ -280,9 +281,10 @@ static void write_state(struct run *r)
     fprintf(r->state,
             "{\"frame\": %d, \"fields\": {\"op_flag\": %u, \"opflow_menu_state\": %u, \"advertise_demo_status\": %u, "
             "\"title_menu_state\": %u, \"title_demo_finished\": %u, \"camera_position\": [%.9g, %.9g, %.9g], "
-            "\"pad_manager_head\": \"",
+            "\"camera_target_position\": [%.9g, %.9g, %.9g], \"pad_manager_head\": \"",
             frame, opFlag, (unsigned)B_001885F0, (unsigned)opflowAdvertiseDemoStat, D_0017B274,
-            (unsigned)titleDemoFinishFlag, camera[0], camera[1], camera[2]);
+            (unsigned)titleDemoFinishFlag, camera[0], camera[1], camera[2], D_0017B670[0], D_0017B670[1],
+            D_0017B670[2]);
     for (int i = 0; i < 96; i++)
         fprintf(r->state, "%02x", padManagerData[i]);
     fprintf(r->state, "\"}}\n");
