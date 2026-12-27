@@ -2,7 +2,8 @@
 
 Runs `sotc <disc> --drive on` and answers each frame's state line (port/game/drive.c) with
 a pad. Commands are read one per line from the script; with --follow the run waits for more
-lines when it reaches the end (the game pauses meanwhile), until `quit`.
+lines when it reaches the end (the game pauses meanwhile), until `quit`. Other options
+go to sotc, e.g. `--colossus 1 --warp 600` to start at a fight.
 
     wait N                        nothing held for N frames
     until FRAME                   nothing held until that frame
@@ -96,7 +97,7 @@ class Game:
         self.log = open(self.out / "state.log", "w")
         self.proc = subprocess.Popen(
             [args.exe, args.disc, "--drive", "on", "--draw", "off"]
-            + ["--saves", str(self.out / "saves")],
+            + ["--saves", str(self.out / "saves"), *args.sotc],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -235,7 +236,7 @@ def main(argv=None) -> None:
     parser.add_argument("--follow", action="store_true")
     parser.add_argument("--every", type=int, default=0, help="also save a frame every N")
     parser.add_argument("--mirror", type=int, default=1, help="-1 if goto turns the wrong way")
-    args = parser.parse_args(argv)
+    args, args.sotc = parser.parse_known_args(argv)  # the rest goes to sotc
     args.exe = str(Path(args.exe).resolve())
 
     game = Game(args)
