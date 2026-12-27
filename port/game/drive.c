@@ -7,6 +7,8 @@
  * boss (their CharacterClass); a leading * reads the word there. Words that are a
  * data-file name's value are printed with it. warp is a testing aid that puts the player
  * there (as the state line reports positions), past what scripted input can't do yet.
+ * In a fight the state also has boss_life (now, at the start), held (the surface attribute
+ * under or held by the player) and weakN_mode (each weak point's attribute, decimal).
  */
 #include "drive.h"
 
@@ -26,6 +28,7 @@ extern float getPlayerHp(void), getPlayerGrip(void);
 extern void *bossStatGetActiveBoss(void), *bossStatSrhSheetAliveBoss(void);
 extern void YattsukeGetSeamlessAreaCenter(float *center, int area);
 extern void gameflowSetPos(void *obj, float x, float y, float z, float rx, float ry, float rz);
+extern void *GetSCRCharaAIWorkPtr(void *obj);
 extern char gcGlobalVar[];
 extern char B_0019FD40[]; /* the main camera's context */
 
@@ -36,6 +39,15 @@ extern char B_0019FD40[]; /* the main camera's context */
 #define BOSS_HORSE_POS 0x64
 #define OBJ_GROUPS 0x2A8 /* GcGlobalVar.objGroups */
 #define GROUP_HORSE 3
+#define CHAR_HELD_ATTR 0x690 /* ObjCharacter.parentAttr: of the surface it stands on or holds */
+/* BossWork and its parts (include/gamecore/boss_work.h). */
+#define BOSS_PARTS 0x10
+#define BOSS_LIFE_MAX 0x40
+#define BOSS_LIFE 0x44
+#define BOSS_PART_NUM 0x54
+#define PART_SIZE 0x58
+#define PART_WEAK 0x28
+#define WEAK_POINT (3ull << 54)
 
 static void object(const char *name, void *obj)
 {
@@ -46,6 +58,24 @@ static void object(const char *name, void *obj)
 
         printf(" %s=%.1f,%.1f,%.1f %s_mode=%x", name, pos[0], pos[1], pos[2], name, *(const int *)(c + CHAR_MODE));
     }
+}
+
+/* The fight: the colossus's life, the surface attribute held and its weak points' attributes. */
+static void fight(void *player, void *boss)
+{
+    void *ai = boss ? GetSCRCharaAIWorkPtr(boss) : NULL;
+    const char *w = ai ? *(const char *const *)ai : NULL;
+    const char *c = GetCharacterClass(player);
+
+    if (!w || !c)
+        return;
+    const char *parts = *(const char *const *)(w + BOSS_PARTS);
+
+    printf(" boss_life=%.3f,%.3f held=%d", *(const float *)(w + BOSS_LIFE), *(const float *)(w + BOSS_LIFE_MAX),
+           (int)(*(const uint64_t *)(c + CHAR_HELD_ATTR) & 0x3F0));
+    for (int i = 0; parts && i < *(const int *)(w + BOSS_PART_NUM); i++)
+        if (*(const uint64_t *)(parts + i * PART_SIZE + PART_WEAK) & WEAK_POINT)
+            printf(" weak%d_mode=%d", i, *(const int *)(parts + i * PART_SIZE) & 0x3F0);
 }
 
 void drive_state(unsigned long frame)
@@ -60,6 +90,7 @@ void drive_state(unsigned long frame)
         object("player", player);
         object("horse", SCRGetFirstObj(gcGlobalVar + OBJ_GROUPS + 4 * GROUP_HORSE));
         object("boss", GAMEUTIL_get_boss_obj());
+        fight(player, GAMEUTIL_get_boss_obj());
         printf(" riding=%d hp=%.3f grip=%.3f cam=%.1f,%.1f,%.1f", nico_GetPlayerCharacterRidingHorseObject(player) != 0,
                getPlayerHp(), getPlayerGrip(), cam[0], cam[1], cam[2]);
         if (!boss)

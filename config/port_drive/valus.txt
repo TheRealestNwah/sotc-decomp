@@ -15,5 +15,6 @@ goto -305 -50 8 3000
 goto -305 60 8 3000
 goto -305 170 8 3000
 shot south
+goto -307 266 3 1500     # the gap in the gate
 goto -305 340 8 1500    # stops at the foot of the climb, where Valus spawns
 shot valus
