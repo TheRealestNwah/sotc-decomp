@@ -290,6 +290,23 @@ void port_resolve_imports(void)
     }
 }
 
+/* For --drive's peek: an import's current value by name, and the name behind a value. */
+uint32_t port_import_value(const char *name)
+{
+    for (size_t i = 0; i < import_count; i++)
+        if (!strcmp(port_import_names[i], name))
+            return import_values[i];
+    return 0;
+}
+
+const char *port_import_name(uint32_t value)
+{
+    for (size_t i = 0; i < import_count; i++)
+        if (import_values[i] == value && value != (uint32_t)DldSysUndefSymbol)
+            return port_import_names[i];
+    return NULL;
+}
+
 /* The Loader's in-memory log, printed straight out. */
 int memprintf(const char *format, ...)
 {

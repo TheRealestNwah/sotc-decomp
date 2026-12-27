@@ -1,0 +1,20 @@
+# tools/port_drive.py: a new game to the first colossus, on foot.
+# Start on the title, Cross on "new game", then the opening cutscene.
+until 1200
+tap start
+until 1800
+tap cross
+until 37200
+shot control
+# Out of the shrine and south. Agro follows.
+goto -285 -270 3 900
+goto -274 -255 3 900
+goto -290 -225 4 1500
+goto -300 -150 8 3000
+goto -305 -50 8 3000
+goto -305 60 8 3000
+goto -305 170 8 3000
+shot south
+goto -307 266 3 1500     # the gap in the gate
+goto -305 340 8 1500    # stops at the foot of the climb, where Valus spawns
+shot valus
