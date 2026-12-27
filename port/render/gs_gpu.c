@@ -645,16 +645,26 @@ static uint64_t hash_rect(const uint8_t *vram, uint32_t bp, uint32_t bw, unsigne
         block_w = 32;
         block_h = 16;
     }
+    /* Four 32-bit lanes side by side: a 64-bit multiply is slow on a 32-bit
+     * host, and textures are hashed all the time. */
+    uint32_t lane[4] = { (uint32_t)h, (uint32_t)(h >> 32), 0x9E3779B9u, 0x85EBCA6Bu };
+
     for (int y = y0 - y0 % block_h; y < y0 + height; y += block_h)
         for (int x = x0 - x0 % block_w; x < x0 + width; x += block_w) {
             const uint8_t *p = vram + (gs_vram_offset(bp, bw, psm, x, y, NULL) & ~255u);
-            for (int i = 0; i < 256; i += 8) {
-                uint64_t w;
-                memcpy(&w, p + i, sizeof(w));
-                h = (h ^ w) * 0x100000001B3ull; /* FNV-1a, a word at a time */
-                h ^= h >> 29;
+            for (int i = 0; i < 256; i += 16) {
+                uint32_t w[4];
+                memcpy(w, p + i, sizeof(w));
+                for (int k = 0; k < 4; k++) {
+                    lane[k] = (lane[k] ^ w[k]) * 0x01000193u;
+                    lane[k] ^= lane[k] >> 15;
+                }
             }
         }
+    for (int k = 0; k < 4; k++) {
+        h = (h ^ lane[k]) * 0x100000001B3ull; /* FNV-1a */
+        h ^= h >> 29;
+    }
     return h;
 }
 
