@@ -144,6 +144,31 @@ static uint32_t element(const uint8_t *p, uint32_t vl, int usn)
     return usn ? *p : (uint32_t)(int8_t)*p;
 }
 
+/* The usual UNPACK: no mask, no offset mode, no filling. `vn`, `vl` and `usn`
+ * are constants at each use, so each format gets its own loop. */
+static inline __attribute__((always_inline)) void unpack_plain(const uint8_t *in, uint32_t addr, uint32_t num,
+    uint32_t vn, uint32_t vl, int usn)
+{
+    uint32_t size = 4u >> vl, k = 0, skip = vif.cl - vif.wl;
+
+    for (uint32_t n = 0; n < num; n++) {
+        uint32_t v[4] = { 0, 0, 0, 0 };
+
+        for (uint32_t f = 0; f <= vn; f++, in += size)
+            v[f] = element(in, vl, usn);
+        if (vn == 0)
+            v[1] = v[2] = v[3] = v[0];
+        else if (vn == 1)
+            v[2] = v[0], v[3] = v[1];
+        memcpy(vif.vu.mem + (addr % VU1_QWORDS) * 16, v, 16);
+        addr++;
+        if (++k == vif.wl) {
+            k = 0;
+            addr += skip;
+        }
+    }
+}
+
 static void unpack(uint32_t code)
 {
     uint32_t cmd = code >> 24, num = (code >> 16) & 0xFF, vn = (cmd >> 2) & 3, vl = cmd & 3;
@@ -155,6 +180,30 @@ static void unpack(uint32_t code)
         num = 256;
     if (code & 0x8000)
         addr += vif.tops;
+    if (!masked && !vif.mode && vif.cl >= vif.wl && vl != 3) {
+#define PLAIN(vn_, vl_) \
+    case (vn_) * 4 + (vl_): \
+        if (usn) \
+            unpack_plain(in, addr, num, vn_, vl_, 1); \
+        else \
+            unpack_plain(in, addr, num, vn_, vl_, 0); \
+        return
+        switch (cmd & 0xF) {
+            PLAIN(0, 0);
+            PLAIN(0, 1);
+            PLAIN(0, 2);
+            PLAIN(1, 0);
+            PLAIN(1, 1);
+            PLAIN(1, 2);
+            PLAIN(2, 0);
+            PLAIN(2, 1);
+            PLAIN(2, 2);
+            PLAIN(3, 0);
+            PLAIN(3, 1);
+            PLAIN(3, 2);
+        }
+#undef PLAIN
+    }
     for (uint32_t n = 0; n < num; n++) {
         uint32_t v[4] = { 0, 0, 0, 0 }, cycle = k < 3 ? k : 3;
         int input = vif.cl >= vif.wl || k < vif.cl;
@@ -293,14 +342,30 @@ void sdk_vif_feed(struct gs_translator *t, const uint8_t *data, uint32_t words, 
         uint32_t w;
 
         memcpy(&w, data, 4);
-        if (vif.need) {
-            vif.data[vif.got++] = w;
+        if (vif.need) { /* the code's data, as much as is here */
+            uint32_t n = vif.need - vif.got < words - i ? vif.need - vif.got : words - i;
+
+            memcpy(vif.data + vif.got, data, (size_t)n * 4);
+            vif.got += n;
+            i += n - 1;
+            data += (size_t)(n - 1) * 4;
             if (vif.got == vif.need)
                 finish();
         } else if (vif.direct) {
             if (vif.align && ((at + i) & 3))
                 continue;
             vif.align = 0;
+            if (!vif.qword_words && words - i >= 4) { /* whole qwords at once */
+                uint32_t n = (words - i) / 4 < vif.direct ? (words - i) / 4 : vif.direct;
+
+                if (vif.t)
+                    gs_translator_gif(vif.t, 2, data, (size_t)n * 16);
+                vif.direct -= n;
+                vif.stats.direct += n;
+                i += n * 4 - 1;
+                data += (size_t)(n * 4 - 1) * 4;
+                continue;
+            }
             vif.qword[vif.qword_words++] = w;
             if (vif.qword_words == 4) {
                 if (vif.t)

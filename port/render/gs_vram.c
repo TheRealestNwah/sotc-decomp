@@ -342,10 +342,12 @@ int gs_vram_write_run(uint8_t *vram, uint32_t bp, uint32_t bw, unsigned psm, int
         } else if (psm == GS_PSMT4) {
             const uint16_t *column = column4[y & 15];
             uint8_t *block = vram + at - column[0] / 2;
+            /* A row's pixels all take the same half of their bytes. */
+            unsigned shift = (column[0] & 1) * 4, keep = 0xF0u >> shift;
             for (int k = first; k < end; k++, i++) {
-                unsigned value = data[i / 2] >> (i & 1) * 4 & 0xF, shift = (column[k] & 1) * 4;
+                unsigned value = data[i / 2] >> (i & 1) * 4 & 0xF;
                 uint8_t *byte = block + column[k] / 2;
-                *byte = (uint8_t)((*byte & ~(0xF << shift)) | value << shift);
+                *byte = (uint8_t)((*byte & keep) | value << shift);
             }
         } else {
             const uint8_t *column = column16[y & 7];

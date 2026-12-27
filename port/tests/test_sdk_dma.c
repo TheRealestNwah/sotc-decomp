@@ -309,6 +309,37 @@ static void test_vif_unpack(void)
     CHECK_EQ(v[0], 1u);
 }
 
+/* The narrow formats, in a packet that arrives a word at a time. */
+static void test_vif_unpack_formats(void)
+{
+    static uint32_t w[] = {
+        0x01000101u,
+        0x62024000u /* UNPACK S-8 unsigned, 2 vectors, at 0 */, 0x000080FFu,
+        0x65010010u /* UNPACK V2-16 signed, 1 vector, at 0x10 */, 0x0007FFFEu,
+        0x6E010020u /* UNPACK V4-8 signed, 1 vector, at 0x20 */, 0x04FD02FFu,
+    };
+    const uint8_t *mem;
+    uint32_t v[4];
+
+    sdk_vif_reset();
+    for (uint32_t i = 0; i < sizeof(w) / 4; i++)
+        sdk_vif_feed(NULL, (const uint8_t *)&w[i], 1, i);
+    mem = sdk_vif_vu1()->mem;
+    memcpy(v, mem + 16, 16);
+    CHECK_EQ(v[0], 0x80u);
+    CHECK_EQ(v[3], 0x80u);
+    memcpy(v, mem + 0x10 * 16, 16);
+    CHECK_EQ(v[0], 0xFFFFFFFEu);
+    CHECK_EQ(v[1], 7u);
+    CHECK_EQ(v[2], 0xFFFFFFFEu);
+    CHECK_EQ(v[3], 7u);
+    memcpy(v, mem + 0x20 * 16, 16);
+    CHECK_EQ(v[0], 0xFFFFFFFFu);
+    CHECK_EQ(v[1], 2u);
+    CHECK_EQ(v[2], 0xFFFFFFFDu);
+    CHECK_EQ(v[3], 4u);
+}
+
 static int translated_at = -1, translated_resumes;
 
 static void fake_call(struct vu1 *vu, uint32_t addr)
@@ -348,6 +379,7 @@ static void test_vif_translation(void)
 int main(void)
 {
     test_vif_unpack();
+    test_vif_unpack_formats();
     test_vif_translation();
     struct gs_sink sink = { NULL, on_draw, NULL, NULL };
 

@@ -663,9 +663,8 @@ void gs_translator_write(struct gs_translator *t, uint32_t reg, uint64_t value)
 
 static uint64_t rd64(const uint8_t *p)
 {
-    uint64_t v = 0;
-    for (int i = 7; i >= 0; i--)
-        v = v << 8 | p[i];
+    uint64_t v;
+    memcpy(&v, p, sizeof(v)); /* the port's hosts are little-endian */
     return v;
 }
 
