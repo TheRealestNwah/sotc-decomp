@@ -36,6 +36,7 @@
 #include "vu1_mc_solid_pointlight.h"
 #include "vu1_mc_solid_water.h"
 #ifdef SOTC_PORT_SDL
+#include <SDL3/SDL_init.h>
 #include "gs_gpu.h"
 #include "sdl_gs_thread.h"
 #include "sdk_sg2_sdl.h"
@@ -60,6 +61,9 @@ extern char B_0019FD40[]; /* the main camera's context */
 extern void padsysInit(void);
 extern void port_find_import_sites(const ModuleData *const *modules, int count);
 extern char __loader_version_id__[];
+extern void bossStatTimeAttackJumpSekiban(int n);
+extern void *bossStatGetActiveBoss(void);
+extern unsigned char D_00179FE4[]; /* the developers' demo enable flag */
 
 /* The UCRT has these only as inlines, and Game code declares its own: taking
  * their addresses here gives them a definition to link to. */
@@ -231,6 +235,7 @@ struct run {
     unsigned long i, frames; /* frames 0: until the window closes */
     unsigned long tap, every, walk;
     unsigned button;
+    unsigned long colossus, warp; /* --colossus: warp to its fight at frame `warp` */
     const char *screenshot;
     FILE *state; /* --state: a Reference run's state.jsonl */
     int state_frame;
@@ -327,6 +332,14 @@ static int step(void *user, const Ps2PadState *host)
         }
     }
     sdk_pad_set(0, &r->pad);
+    if (r->colossus && r->i == r->warp) {
+        if (!bossStatGetActiveBoss()) /* no game is running yet */
+            fprintf(stderr, "port: --warp %lu: no boss is active, not warping\n", r->warp);
+        else {
+            printf("port: warping to colossus %lu at frame %lu\n", r->colossus, r->i);
+            bossStatTimeAttackJumpSekiban((int)r->colossus - 1); /* the game's own, as time attack */
+        }
+    }
     ee_kernel_run();
 #ifdef SOTC_PORT_SDL
     gs_thread_sync(); /* before the picture and the GS interrupt are read */
@@ -365,7 +378,7 @@ int main(int argc, char **argv)
     struct run r = {.button = PAD_CROSS};
     const char *saves = NULL;
     static char save_root[1024];
-    int window = 0, draw = 1, gs_on_thread = 1;
+    int window = 0, draw = 1, gs_on_thread = 1, offscreen = 0;
 #ifdef SOTC_PORT_SDL
     struct sdk_sg2_sdl *sound = NULL;
 #endif
@@ -390,6 +403,8 @@ int main(int argc, char **argv)
             draw = strcmp(argv[i + 1], "off") != 0; /* off: faster runs without pictures */
         else if (!strcmp(argv[i], "--drive"))
             r.drive = strcmp(argv[i + 1], "off") != 0;
+        else if (!strcmp(argv[i], "--gpu"))
+            offscreen = strcmp(argv[i + 1], "off") != 0; /* draw on the GPU without a window */
         else if (!strcmp(argv[i], "--gs-thread"))
             gs_on_thread = strcmp(argv[i + 1], "off") != 0;
         else if (!strcmp(argv[i], "--saves"))
@@ -400,17 +415,27 @@ int main(int argc, char **argv)
             r.every = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--walk"))
             r.walk = strtoul(argv[i + 1], NULL, 10);
+        else if (!strcmp(argv[i], "--colossus")) {
+            r.colossus = strtoul(argv[i + 1], NULL, 10);
+            if (r.colossus < 1 || r.colossus > 16) {
+                fprintf(stderr, "--colossus takes 1 to 16\n");
+                return 1;
+            }
+        } else if (!strcmp(argv[i], "--warp"))
+            r.warp = strtoul(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--button"))
             r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2] [--drive on] [--gs-thread on|off]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--gpu on|off] [--pads file.p2m2] [--drive on] [--gs-thread on|off] [--colossus 1-16 --warp frame]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
         return 1;
     printf("port: game RAM %#x-%#x\n", (unsigned)lowmem_init(), LOWMEM_EE_RAM_END);
     sdk_cdvd_attach(disc);
+    if (r.colossus) /* no title or opening: straight into a new game, so --warp can be early */
+        memset(D_00179FE4, 0, 4);
 #ifdef SOTC_PORT_SDL
     window = !r.frames && !r.drive;
     if (window) {
@@ -425,6 +450,17 @@ int main(int argc, char **argv)
     if (!window && !r.frames && !r.drive) /* a controller ends the run itself */
         r.frames = 600;
     r.draw = draw;
+#ifdef SOTC_PORT_SDL
+    if (offscreen && !window && !SDL_Init(SDL_INIT_VIDEO)) {
+        fprintf(stderr, "--gpu: %s\n", SDL_GetError());
+        return 1;
+    }
+#else
+    if (offscreen) {
+        fprintf(stderr, "--gpu needs a SOTC_PORT_SDL build\n");
+        return 1;
+    }
+#endif
     /* The memory card in slot 1, as a folder (ADR 0013). */
     if (!saves)
         saves = "saves";
@@ -440,7 +476,7 @@ int main(int argc, char **argv)
 #ifdef SOTC_PORT_SDL
     if (window && !(sound = sdk_sg2_sdl_open()))
         fprintf(stderr, "no sound: can't open the audio output\n");
-    if (start_graphics(window, draw) || (!sound && start_sound())) {
+    if (start_graphics(window || offscreen, draw) || (!sound && start_sound())) {
 #else
     if (start_graphics(window, draw) || start_sound()) {
 #endif
