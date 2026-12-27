@@ -896,9 +896,10 @@ static int func_000EBC78(void *db)
 }
 
 /* Letter type callback: calls the function a header holds on the data behind it. */
-static void func_000EBD60(void *arg, DamageLetterHead *head)
+static PS2_VOID(int) func_000EBD60(void *arg, DamageLetterHead *head)
 {
-    ((void (*)(void *, void *))head->func)(arg, head->data);
+    /* The letter manager reads the callee's result, left in $v0. */
+    PS2_IMPLICIT(return) ((PS2_VOID(int) (*)(void *, void *))head->func)(arg, head->data);
 }
 
 void _SetMultiCastLetterReceiverInfo(DamageLetterHead *head, int func, void *src, unsigned int n)

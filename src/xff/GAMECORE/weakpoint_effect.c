@@ -368,6 +368,9 @@ static int spawnBloodOnModel(BloodWork *work, Layout *layout, Model *m, void *po
     Mat *mats;
     int base;
 
+#ifdef TARGET_PC
+    model = m; /* the nested function reads it */
+#endif
     base = *(int *)(*layout->res + 0x1C);
     mesh = m->mesh;
     mats = m->mat;
