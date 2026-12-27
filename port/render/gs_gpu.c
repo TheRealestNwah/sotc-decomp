@@ -1020,11 +1020,25 @@ static void copy_texture(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *src, int sx,
     SDL_EndGPUCopyPass(copy);
 }
 
+/* Whether `b` only draws more of what `a` draws: the next vertices, in the same
+ * state. */
+static int same_draw(const struct op *a, const struct op *b, uint32_t count)
+{
+    return b->kind == OP_DRAW && !b->snapshot && b->first == a->first + count && b->colour == a->colour &&
+        b->depth == a->depth && b->pipeline == a->pipeline && b->texture == a->texture &&
+        b->tex_target == a->tex_target && b->blend_constant == a->blend_constant &&
+        !memcmp(&b->scissor, &a->scissor, sizeof(a->scissor)) && !memcmp(&b->frag, &a->frag, sizeof(a->frag));
+}
+
 static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer *vertex_buffer)
 {
     SDL_GPURenderPass *pass = NULL;
     int cur_colour = -1, cur_depth = -1;
     SDL_GPUGraphicsPipeline *cur_pipeline = NULL;
+    /* The last draw of this pass. Setting state again costs the driver as much
+     * as changing it, so only what differs from this is set. */
+    const struct op *set = NULL;
+    SDL_GPUTexture *cur_tex = NULL, *cur_date = NULL;
 
     for (int i = 0; i < gpu->op_count; i++) {
         struct op *op = &gpu->ops[i];
@@ -1088,29 +1102,44 @@ static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer 
             cur_colour = op->colour;
             cur_depth = op->depth;
             cur_pipeline = NULL;
+            set = NULL;
             SDL_GPUBufferBinding vb = { vertex_buffer, 0 };
             SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
         }
         if (op->pipeline != cur_pipeline) {
             SDL_BindGPUGraphicsPipeline(pass, op->pipeline);
             cur_pipeline = op->pipeline;
+            cur_tex = NULL; /* bind the textures again */
         }
-        SDL_SetGPUScissor(pass, &op->scissor);
-        SDL_FColor bc = { op->blend_constant, op->blend_constant, op->blend_constant, op->blend_constant };
-        SDL_SetGPUBlendConstants(pass, bc);
+        if (!set || memcmp(&op->scissor, &set->scissor, sizeof(op->scissor)))
+            SDL_SetGPUScissor(pass, &op->scissor);
+        if (!set || op->blend_constant != set->blend_constant) {
+            SDL_FColor bc = { op->blend_constant, op->blend_constant, op->blend_constant, op->blend_constant };
+            SDL_SetGPUBlendConstants(pass, bc);
+        }
 
         SDL_GPUTexture *tex = op->texture;
         if (op->tex_target >= 0)
             tex = op->tex_target == op->colour ? rt->snapshot : gpu->colour[op->tex_target].tex;
-        SDL_GPUTextureSamplerBinding b[2] = {
-            { tex ? tex : gpu->dummy, gpu->sampler },
-            { (op->frag.flags & GS_GPU_F_DATE) && rt->snapshot ? rt->snapshot : gpu->dummy, gpu->sampler },
-        };
-        SDL_BindGPUFragmentSamplers(pass, 0, b, 2);
-        float size[4] = { (float)rt->width, (float)rt->height, 0.0f, 0.0f };
-        SDL_PushGPUVertexUniformData(cmd, 0, size, sizeof(size));
-        SDL_PushGPUFragmentUniformData(cmd, 0, &op->frag, sizeof(op->frag));
-        SDL_DrawGPUPrimitives(pass, op->count, 1, op->first, 0);
+        tex = tex ? tex : gpu->dummy;
+        SDL_GPUTexture *date = (op->frag.flags & GS_GPU_F_DATE) && rt->snapshot ? rt->snapshot : gpu->dummy;
+        if (tex != cur_tex || date != cur_date) {
+            SDL_GPUTextureSamplerBinding b[2] = { { tex, gpu->sampler }, { date, gpu->sampler } };
+            SDL_BindGPUFragmentSamplers(pass, 0, b, 2);
+            cur_tex = tex;
+            cur_date = date;
+        }
+        if (!set) {
+            float size[4] = { (float)rt->width, (float)rt->height, 0.0f, 0.0f };
+            SDL_PushGPUVertexUniformData(cmd, 0, size, sizeof(size));
+        }
+        if (!set || memcmp(&op->frag, &set->frag, sizeof(op->frag)))
+            SDL_PushGPUFragmentUniformData(cmd, 0, &op->frag, sizeof(op->frag));
+        set = op;
+        uint32_t count = op->count;
+        while (i + 1 < gpu->op_count && same_draw(op, &gpu->ops[i + 1], count))
+            count += gpu->ops[++i].count;
+        SDL_DrawGPUPrimitives(pass, count, 1, op->first, 0);
     }
     if (pass)
         SDL_EndGPURenderPass(pass);
