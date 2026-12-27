@@ -309,7 +309,7 @@ if(WIN32 AND EXISTS "${SOTC_ISO}/GAMECORE.XFF" AND EXISTS "${SOTC_ISO}/KERNEL.XF
     DEPENDS ${SOTC_LINK_INPUTS} "${PROJECT_SOURCE_DIR}/../tools/port_link.py"
       "${PROJECT_SOURCE_DIR}/../tools/module_data.py"
     COMMAND_EXPAND_LISTS VERBATIM)
-  add_executable(sotc EXCLUDE_FROM_ALL game/main.c ${SOTC_LINK_GENERATED}
+  add_executable(sotc EXCLUDE_FROM_ALL game/main.c game/drive.c ${SOTC_LINK_GENERATED}
     $<TARGET_OBJECTS:sotc_linked_game>)
   # Game code declares sprintf and vsprintf itself; the CRT only has them inline.
   target_link_libraries(sotc PRIVATE ${SOTC_LINK_LIBS} legacy_stdio_definitions)

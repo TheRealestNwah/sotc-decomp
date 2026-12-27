@@ -9,6 +9,7 @@
  * CPU reference backend when there is no device for it).
  */
 #include "disc_image.h"
+#include "drive.h"
 #include "ee_kernel.h"
 #include "gs_ref.h"
 #include "gs_translate.h"
@@ -146,6 +147,7 @@ static int start_sound(void)
 /* libgraph and libdma into the Render translator, drawn by the CPU reference
  * backend, or the GPU one for a window. */
 static struct gs_ref ref;
+static struct gs_translator *cpu_translator;
 #ifdef SOTC_PORT_SDL
 static SDL_GPUDevice *device;
 static struct gs_gpu *gpu;
@@ -158,6 +160,7 @@ static int start_graphics(int window, int draw)
     if (gs_translator_init(&translator, NULL))
         return -1;
     gs_ref_init(&ref, translator.vram);
+    cpu_translator = &translator;
     if (draw)
         translator.sink = gs_ref_sink(&ref);
 #ifdef SOTC_PORT_SDL
@@ -232,6 +235,7 @@ struct run {
     FILE *state; /* --state: a Reference run's state.jsonl */
     int state_frame;
     Ps2PadState pad;
+    int drive, draw; /* --drive: a controller on stdin; draw: whether its frames are rasterized */
     uint8_t *pads; /* --pads: an Input Recording to replay, frame for frame */
     unsigned long pad_frames;
 #ifdef SOTC_PORT_SDL
@@ -304,6 +308,24 @@ static int step(void *user, const Ps2PadState *host)
         else
             pad_neutral(&r->pad);
     }
+    char shot[1024] = "";
+
+    if (r->drive) {
+        int draw = r->draw;
+
+        drive_state(r->i);
+        if (!drive_read(&r->pad, &draw, shot, sizeof(shot)))
+            return 0;
+        if (draw != r->draw) {
+            static const struct gs_sink none;
+
+#ifdef SOTC_PORT_SDL
+            gs_thread_sync();
+#endif
+            r->draw = draw;
+            cpu_translator->sink = draw ? gs_ref_sink(&ref) : none;
+        }
+    }
     sdk_pad_set(0, &r->pad);
     ee_kernel_run();
 #ifdef SOTC_PORT_SDL
@@ -311,6 +333,8 @@ static int step(void *user, const Ps2PadState *host)
 #endif
     if (r->state)
         write_state(r);
+    if (shot[0])
+        write_ppm(shot);
     if (r->every && r->screenshot && r->i % r->every == 0) { /* file.ppm.<frame> */
         char path[1024];
         snprintf(path, sizeof(path), "%s.%lu", r->screenshot, r->i);
@@ -364,6 +388,8 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "--draw"))
             draw = strcmp(argv[i + 1], "off") != 0; /* off: faster runs without pictures */
+        else if (!strcmp(argv[i], "--drive"))
+            r.drive = strcmp(argv[i + 1], "off") != 0;
         else if (!strcmp(argv[i], "--gs-thread"))
             gs_on_thread = strcmp(argv[i + 1], "off") != 0;
         else if (!strcmp(argv[i], "--saves"))
@@ -378,7 +404,7 @@ int main(int argc, char **argv)
             r.button = strcmp(argv[i + 1], "start") ? PAD_CROSS : PAD_START;
     }
     if (argc < 2 || argc % 2 || disc_open(argv[1], &disc) != DISC_OK) {
-        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2] [--gs-thread on|off]\n");
+        fprintf(stderr, "usage: sotc <Disc image> [--frames N] [--screenshot file.ppm] [--saves folder] [--tap frames] [--button cross|start] [--walk frame] [--every frames] [--state file.jsonl] [--draw on|off] [--pads file.p2m2] [--drive on] [--gs-thread on|off]\n");
         return 1;
     }
     if (!lowmem_init() || ee_kernel_init(0) || load_modules(disc))
@@ -386,7 +412,7 @@ int main(int argc, char **argv)
     printf("port: game RAM %#x-%#x\n", (unsigned)lowmem_init(), LOWMEM_EE_RAM_END);
     sdk_cdvd_attach(disc);
 #ifdef SOTC_PORT_SDL
-    window = !r.frames;
+    window = !r.frames && !r.drive;
     if (window) {
         if (!(r.window = platform_open("sotc", 1280, 960))) {
             fprintf(stderr, "can't open a window: %s\n", platform_error());
@@ -396,8 +422,9 @@ int main(int argc, char **argv)
             saves = save_root;
     }
 #endif
-    if (!window && !r.frames)
+    if (!window && !r.frames && !r.drive) /* a controller ends the run itself */
         r.frames = 600;
+    r.draw = draw;
     /* The memory card in slot 1, as a folder (ADR 0013). */
     if (!saves)
         saves = "saves";
