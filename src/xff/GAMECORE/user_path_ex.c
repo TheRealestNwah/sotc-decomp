@@ -591,6 +591,12 @@ static int compareGoalDistance(UserPathWork *w, char *lay, char *lay2, int g1, i
 
     if (a == 0)
         return 1;
+#ifdef TARGET_PC
+    /* No goal was in reach (g2 is -1). The PS2 reads the point through the null, from low memory, which lies far
+     * from any arena, so the old goal stays. */
+    if (b == 0)
+        return 0;
+#endif
     if (w->field3C78 == 0)
         pos.q = **(s128 **)(lay + 0x134);
     else
