@@ -3335,16 +3335,30 @@ void free_particle_segment(int segment)
     func_000BEC80(segment);
 }
 
+#ifdef TARGET_PC
+void *load_npe_file_main(void *a, int b, int c) /* a sheet load callback, as seLoadBDFile */
+#else
 void load_npe_file_main(void *a, int b, int c)
+#endif
 {
     PtclEffect *d = (PtclEffect *)sheetFileGetDataAdrs(a);
     d->npeFile = func_000C73B8(a, c);
+#ifdef TARGET_PC
+    return d->npeFile;
+#endif
 }
 
+#ifdef TARGET_PC
+void *load_npe_file_sub(void *a, int b, int c) /* a sheet load callback, as seLoadBDFile */
+#else
 void load_npe_file_sub(void *a, int b, int c)
+#endif
 {
     PtclEffect *d = (PtclEffect *)sheetFileGetDataAdrs(a);
     d->subNpeFile = func_000C73B8(a, c);
+#ifdef TARGET_PC
+    return d->subNpeFile;
+#endif
 }
 
 void unload_npe_file_main(void)

@@ -426,8 +426,13 @@ void *get_particle_geodispobj_group(void);
 void *get_set_limit_gl_draw_particle_flag(void);
 int create_particle_texture(int *p);
 void free_particle_segment(int segment);
+#ifdef TARGET_PC
+void *load_npe_file_main(void *a, int b, int c);
+void *load_npe_file_sub(void *a, int b, int c);
+#else
 void load_npe_file_main(void *a, int b, int c);
 void load_npe_file_sub(void *a, int b, int c);
+#endif
 void unload_npe_file_main(void);
 void unload_npe_file_sub(void);
 int ClipCollisionDirectForParticle(void *a, void *b, void *c, void *d);
