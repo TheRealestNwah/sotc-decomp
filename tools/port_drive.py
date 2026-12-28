@@ -18,6 +18,7 @@ go to sotc, e.g. `--colossus 1 --warp 600` to start at a fight.
     warp X Y Z                    put the player there (testing aid, not something a pad does)
     node N [DY [DX DZ]]           put the player by node N of the colossus (testing aid)
     weak K                        put the player on the K-th weak surface a ray finds (testing aid)
+    strike                        the sword's last hit, without the climb (testing aid)
     kill | die                    end the colossus's life, or the player's (testing aids)
     weaken ATTR                   leave the colossus one stab of the weak point ATTR (testing aid)
     state                         print the state line
@@ -202,6 +203,8 @@ class Game:
             self.frame(extra=f" warp {args[0]},{args[1]},{args[2]}")
         elif command == "node":
             self.frame(extra=" node " + ",".join(args))
+        elif command == "strike":
+            self.frame(extra=" strike 1")
         elif command == "weak":
             self.frame(extra=f" weak {args[0]}")
         elif command in ("kill", "die"):

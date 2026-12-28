@@ -117,11 +117,13 @@ def fight(game, args) -> None:
         report(game, "reloaded")
         game.shot("reloaded")
     place, node, killed = -1, -1, False
+    if args.strike:  # straight to the attack message
+        place = node = None
     for attempt in range(6):  # a stab can miss, or the colossus can shake him off
         found = None
         if place is not None:  # first the surfaces a ray finds, then the nodes
             found = place = grab_ray(game, 24, place + 1)
-        if found is None:
+        if found is None and node is not None:
             found = node = grab(game, args.nodes, node + 1)
         if found is None:
             break
@@ -132,9 +134,14 @@ def fight(game, args) -> None:
         killed = colossus_life(game) == 0.0
         if killed:
             break
-    if not killed:
-        print("no stab landed: killing with the testing aid", flush=True)
-        game.frame(extra=" kill 1")
+    if not killed:  # the game's own attack message, on whatever surface a ray finds
+        print("no stab landed: striking with the testing aid", flush=True)
+        game.frame(extra=" strike 1")
+        idle(game, 120)
+        report(game, "struck")
+        if colossus_life(game) not in (0.0, None):
+            print("the strike did not land: killing with the testing aid", flush=True)
+            game.frame(extra=" kill 1")
     for i in range(args.after // 600):
         idle(game, 600)
         for button in ("down", "cross"):  # "Would you like to save?": no
@@ -159,6 +166,7 @@ def main(argv=None) -> None:
         action="store_true",
         help="stab on arrival: skip the hit, death and retry (the ray search needs it)",
     )
+    parser.add_argument("--strike", action="store_true", help="skip the climb: strike at once")
     parser.add_argument("--nodes", type=int, default=90)
     parser.add_argument("--after", type=int, default=12000, help="frames after the kill")
     args, extra = parser.parse_known_args(argv)
