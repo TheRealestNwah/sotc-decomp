@@ -39,14 +39,37 @@ def stab(game, swings: int = 4) -> None:
             game.frame(grip)
 
 
+# Where to put him beside each node: up or down, then to the sides.
+OFFSETS = [(dy, 0, 0) for dy in (2.0, 0.5, 4.0, -1.0, 8.0)] + [
+    (1.0, dx, dz) for dx, dz in ((2, 0), (-2, 0), (0, 2), (0, -2))
+]
+
+
+def retry(game) -> None:
+    """Through the game over menu, if Wander is dead."""
+    for _ in range(3):
+        for _ in range(4):
+            game.frame(port_drive.buttons("cross"))
+        idle(game, 600)
+        if game.state.get("hp", 0):
+            return
+
+
+def colossus_life(game) -> float | None:
+    life = game.state.get("boss_life")
+    return life[0] if life else None
+
+
 def grab(game, nodes: int, first: int = 0) -> int | None:
     """Try the nodes from `first` on until the player holds a weak point; returns the node."""
     grip = port_drive.buttons("r1")
     for node in range(first, nodes):
-        for dy in (2.0, 0.5, 4.0, -1.0):
-            game.frame(extra=f" node {node},{dy}")
-            for _ in range(45):
+        for dy, dx, dz in OFFSETS:
+            game.frame(extra=f" node {node},{dy},{dx},{dz}")
+            for _ in range(30):
                 game.frame(grip)
+            if game.state.get("hp") == 0:
+                retry(game)
             held = int(game.state.get("held", 0))
             if held and held in weak_attrs(game.state):
                 print(f"holding a weak point on node {node} (attribute {held})", flush=True)
@@ -73,13 +96,10 @@ def fight(game, args) -> None:
     idle(game, 2400)
     report(game, "died")
     game.shot("died")
-    for _ in range(3):  # through the game over menu
-        for _ in range(4):
-            game.frame(port_drive.buttons("cross"))
-        idle(game, 600)
+    retry(game)
     report(game, "reloaded")
     game.shot("reloaded")
-    node = -1
+    node, killed = -1, False
     for attempt in range(4):  # a stab can miss, or the colossus can shake him off
         node = grab(game, args.nodes, node + 1)
         if node is None:
@@ -88,9 +108,10 @@ def fight(game, args) -> None:
         game.frame(port_drive.buttons("r1"), extra=f" weaken {int(game.state['held'])}")
         stab(game)
         report(game, "stabbed")
-        if game.state.get("boss_life", (0.0,))[0] == 0.0:
+        killed = colossus_life(game) == 0.0
+        if killed:
             break
-    if game.state.get("boss_life", (0.0,))[0] != 0.0:
+    if not killed:
         print("no stab landed: killing with the testing aid", flush=True)
         game.frame(extra=" kill 1")
     for i in range(args.after // 600):
