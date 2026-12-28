@@ -26,8 +26,17 @@ extern char RO_0017CA88[];
 extern void iosFree(void *);
 
 /* Weak address references preserve the original callback null checks. */
+#ifdef TARGET_PC
+/* The delete callbacks below, which the Original names by address. A weak extern is never linked here, so it was
+ * null: no caption left the list, and every later one stayed hidden behind it. */
+static void captionJobDone(void *unused, void *job);
+static void captionBlockDone(void *unused, void *block);
+#define D_000121C8 captionJobDone
+#define D_00012210 captionBlockDone
+#else
 extern void D_000121C8(void *, void *) __attribute__((weak));
 extern void D_00012210(void *, void *) __attribute__((weak));
+#endif
 
 /* 268 words. Caption job script (started by func_000118C8):
  * copies its 0x34-byte job, then while captions are enabled (D_00179FE8) fades alpha out when
@@ -434,3 +443,9 @@ static void T_00012210(void *unused, CaptionCtx *n)
         p = q;
     }
 }
+
+#ifdef TARGET_PC
+static void captionJobDone(void *unused, void *job) { func_000121C8(unused, job); }
+
+static void captionBlockDone(void *unused, void *block) { T_00012210(unused, block); }
+#endif
