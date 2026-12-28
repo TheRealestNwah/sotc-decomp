@@ -57,7 +57,7 @@ cbuffer FragmentUniforms : register(b0, space3)
     uint4 u_region; // minu, maxu, minv, maxv
     uint4 u_func;   // flags, tfx, atest, aref
     uint4 u_misc;   // select, fogcol, texa (ta0 | ta1 << 8 | aem << 16), target kind
-    uint4 u_blend;  // floor bias (GS_GPU_BIAS_* in gs_gpu_map.h), min(FIX, 0x80)
+    uint4 u_blend;  // floor bias (GS_GPU_BIAS_* in gs_gpu_map.h), FIX
 };
 
 #define F_TME 1u
@@ -70,6 +70,8 @@ cbuffer FragmentUniforms : register(b0, space3)
 #define F_QUANT_A 128u
 #define F_DATE 256u
 #define F_DATM 512u
+#define F_SCALE_ALPHA 1024u
+#define F_SCALE_FIX 2048u
 
 bool compare(uint fn, uint a, uint b)
 {
@@ -196,6 +198,13 @@ float4 ps_main(VSOutput i) : SV_Target0
 
     float a_out = float(min(c.a, 0x80)) / 128.0;
     float3 rgb = float3(c.rgb);
+    // A blend factor above 1.0 (A or FIX above 0x80): multiply here, and add or
+    // subtract with a factor of one. The GS floors, so a subtrahend rounds up.
+    if (flags & (F_SCALE_ALPHA | F_SCALE_FIX)) {
+        int k = (flags & F_SCALE_ALPHA) ? c.a : int(u_blend.y);
+        int round_up = (u_blend.x & 16u) != 0u ? 127 : 0;
+        rgb = float3((c.rgb * k + round_up) >> 7);
+    }
     // The GS floors its blend and the GPU's blend unit rounds: move the source
     // term by just under half a level, through the factor it is multiplied by.
     uint bias = u_blend.x & 15u;

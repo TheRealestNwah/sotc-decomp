@@ -70,7 +70,10 @@ enum {
     GS_GPU_F_QUANT_RGB = 1u << 6,   /* CT16 target: keep 5 bits per channel */
     GS_GPU_F_QUANT_A = 1u << 7,     /* CT16 target: alpha to 0 or 0x80 */
     GS_GPU_F_DATE = 1u << 8,
-    GS_GPU_F_DATM = 1u << 9
+    GS_GPU_F_DATM = 1u << 9,
+    /* The shader multiplies the colour by the blend factor itself (see plan_bias). */
+    GS_GPU_F_SCALE_ALPHA = 1u << 10, /* by the output alpha, which may pass 0x80 */
+    GS_GPU_F_SCALE_FIX = 1u << 11    /* by blend_fix, which may pass 0x80 */
 };
 
 /* Which fragments a pass keeps (struct gs_gpu_frag.select). */
@@ -111,7 +114,7 @@ struct gs_gpu_frag {
     uint32_t minu, maxu, minv, maxv;
     uint32_t flags, tfx, atest, aref;
     uint32_t select, fogcol, texa, target_kind;
-    uint32_t blend_bias, blend_fix, pad[2]; /* GS_GPU_BIAS_*, min(ALPHA.FIX, 0x80) */
+    uint32_t blend_bias, blend_fix, pad[2]; /* GS_GPU_BIAS_*, ALPHA.FIX (at most 0x80 unless F_SCALE_FIX) */
 };
 
 /* Vertex buffer layout (four attributes, see gs_gpu.c). */

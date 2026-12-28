@@ -112,6 +112,19 @@ static void test_blend(void)
     gs_gpu_plan(&p, 64, 64, &plan);
     CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_NONE);
 
+    /* Added to Cd with a factor that may pass 1.0: the shader multiplies. */
+    gs_blend_map(0ull | 2ull << 2 | 0ull << 4 | 1ull << 6, &p.blend); /* Cs * As + Cd */
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].state.src, GS_GPU_ONE);
+    CHECK_EQ(plan.pass[0].frag.flags & (GS_GPU_F_SCALE_ALPHA | GS_GPU_F_SCALE_FIX), (uint32_t)GS_GPU_F_SCALE_ALPHA);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_NONE);
+    gs_blend_map(2ull | 0ull << 2 | 2ull << 4 | 1ull << 6 | 0xC0ull << 32, &p.blend); /* Cd - Cs * FIX */
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].state.src, GS_GPU_ONE);
+    CHECK_EQ(plan.pass[0].frag.flags & (GS_GPU_F_SCALE_ALPHA | GS_GPU_F_SCALE_FIX), (uint32_t)GS_GPU_F_SCALE_FIX);
+    CHECK_EQ(plan.pass[0].frag.blend_fix, 0xC0u);
+    CHECK_EQ(plan.pass[0].frag.blend_bias, (uint32_t)GS_GPU_BIAS_REVERSE);
+
     /* PABE: blended above 0x80, written plain below. */
     gs_blend_map(0ull | 1ull << 2 | 0ull << 4 | 1ull << 6, &p.blend);
     p.pabe = 1;

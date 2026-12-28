@@ -205,6 +205,10 @@ on `gsframe --gpu`'s `GPU:` line):
 
 - **Alpha above 0x80 saturates in a target**, so a later blend by Ad, DATE
   and a texture read of the target see 0x80. In a draw it is exact.
+- **A blend factor above 0x80** (source alpha or FIX) means more than 1.0,
+  which a blend unit clamps. Where the destination's factor is one (additive
+  and subtractive blends, as the game's glow composite) the shader multiplies
+  and floors itself; other blends still saturate the factor at 1.0.
 - **Some blends round** where the reference floors: those whose source
   factor is zero or destination alpha, and those whose source term is under
   half a level (the floor bias would need a negative colour, which the target
