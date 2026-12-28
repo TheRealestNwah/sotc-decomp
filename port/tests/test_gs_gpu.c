@@ -294,6 +294,11 @@ static void scene_blend(void)
         gs_translator_write(&t, GS_ALPHA_1, modes[i]);
         rect(gs_prim(GS_PRIM_SPRITE, 0, 0, 0, 1, 0, 0), i * 10, 0, i * 10 + 8, 64, 0, 100, 150, 40, 0x50);
     }
+    /* Factors above 0x80 (up to 255/128) in additive and subtractive blends. */
+    gs_translator_write(&t, GS_ALPHA_1, 0 | 2 << 2 | 0 << 4 | 1 << 6); /* Cs * As + Cd */
+    rect(gs_prim(GS_PRIM_SPRITE, 0, 0, 0, 1, 0, 0), 0, 24, 64, 32, 0, 60, 50, 40, 0xFF);
+    gs_translator_write(&t, GS_ALPHA_1, 2 | 0 << 2 | 2 << 4 | 1 << 6 | 0xC0ull << 32); /* Cd - Cs * FIX */
+    rect(gs_prim(GS_PRIM_SPRITE, 0, 0, 0, 1, 0, 0), 0, 40, 64, 48, 0, 33, 21, 11, 0x80);
     /* PABE: blended where alpha >= 0x80, written plain below. */
     gs_translator_write(&t, GS_ALPHA_1, modes[0]);
     gs_translator_write(&t, GS_PABE, 1);

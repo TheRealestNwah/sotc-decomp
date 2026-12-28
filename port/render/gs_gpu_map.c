@@ -118,6 +118,20 @@ static void plan_bias(const struct gs_pipe *p, struct gs_gpu_plan *out)
         struct gs_gpu_pass *ps = &out->pass[i];
         if (!ps->state.blend)
             continue;
+        /*
+         * A factor above 0x80 means more than the source colour, which a blend
+         * unit can't do. When the destination's factor is one, the shader does
+         * the multiply (and floors as the GS does, so no bias).
+         */
+        int by_alpha = ps->state.src == GS_GPU_SRC_ALPHA;
+        if (ps->state.dst == GS_GPU_ONE && ps->state.op != GS_BO_SUBTRACT
+            && (by_alpha || (ps->state.src == GS_GPU_CONSTANT && p->blend.fix > 0x80))) {
+            ps->frag.flags |= by_alpha ? GS_GPU_F_SCALE_ALPHA : GS_GPU_F_SCALE_FIX;
+            ps->frag.blend_bias = ps->state.op == GS_BO_REVERSE_SUBTRACT ? GS_GPU_BIAS_REVERSE : GS_GPU_BIAS_NONE;
+            ps->frag.blend_fix = p->blend.fix;
+            ps->state.src = GS_GPU_ONE;
+            continue;
+        }
         uint32_t code = bias_code(ps->state.src);
         if (code && ps->state.op == GS_BO_REVERSE_SUBTRACT)
             code |= GS_GPU_BIAS_REVERSE;
