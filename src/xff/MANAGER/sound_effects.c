@@ -497,11 +497,12 @@ static inline void *resourceData(unsigned int *reference)
     return 0;
 }
 
-void seLoadBDFile(void *sheet, int unused, int dest)
+PS2_VOID(void *) seLoadBDFile(void *sheet, int unused, int dest)
 {
     char *adrs = sheetFileGetDataAdrs(sheet);
 
-    func_000DCEF0(adrs, resourceData((unsigned int *)(adrs + 0x18)), dest, sheet, 0, 0);
+    /* The sheet keeps this, left in $v0, and hands it to seUnloadBDFile. */
+    PS2_IMPLICIT(return) func_000DCEF0(adrs, resourceData((unsigned int *)(adrs + 0x18)), dest, sheet, 0, 0);
 }
 
 void seUnloadBDFile(int a, int b, char *v)

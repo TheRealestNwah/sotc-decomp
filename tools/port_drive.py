@@ -53,7 +53,8 @@ def parse_state(line: str) -> dict:
         if key.endswith("_mode"):
             state[key] = value
         else:
-            numbers = tuple(float(v) for v in value.split(","))
+            # The Windows CRT prints a NaN as -nan(ind).
+            numbers = tuple(float(v.split("(")[0]) for v in value.split(","))
             state[key] = numbers if len(numbers) > 1 else numbers[0]
     return state
 

@@ -6,6 +6,8 @@ def test_parse_state():
     assert state["frame"] == 7
     assert state["player"] == (1.0, 2.0, -3.5)
     assert state["player_mode"] == "1f"
+    nan = port_drive.parse_state("@S grip=-nan(ind)\n")["grip"]
+    assert nan != nan
 
 
 def test_steer_is_relative_to_the_view():
