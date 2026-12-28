@@ -207,13 +207,14 @@ static void func_00078538(void)
 }
 
 #ifdef TARGET_PC
-/* The object whose pose another is drawn with can be gone, or its model (the death of a colossus). The PS2 reads
- * through the null into low memory and carries on; here there is nothing to draw with. */
+/* The object whose pose another is drawn with can be gone, its model, or be deleted and waiting to be freed (the
+ * death of a colossus). The PS2 draws through what is left and carries on; here the model's packets are freed with
+ * the stage, which crashes or loops the VU1 microprogram. */
 static int sourceGone(void *source)
 {
     LayoutClass *layout = GetLayoutClass(source);
 
-    return layout == 0 || layout->model == 0;
+    return layout == 0 || layout->model == 0 || *((signed char *)layout + 0x1BA); /* LayoutObjClass.flushed */
 }
 #endif
 
