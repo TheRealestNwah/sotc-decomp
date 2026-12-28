@@ -7,6 +7,8 @@
  * boss (their CharacterClass); a leading * reads the word there. Words that are a
  * data-file name's value are printed with it. warp is a testing aid that puts the player
  * there (as the state line reports positions), past what scripted input can't do yet.
+ * [node <n>[,<dy>]] puts the player on node n of the colossus, [kill 1] uses up its life
+ * and weak points, [weaken <attr>] all but one stab of the weak point with that surface attribute and [die 1] the player's health: testing aids too.
  * In a fight the state also has boss_life (now, at the start), held (the surface attribute
  * under or held by the player) and weakN_mode (each weak point's attribute, decimal).
  */
@@ -29,6 +31,8 @@ extern void *bossStatGetActiveBoss(void), *bossStatSrhSheetAliveBoss(void);
 extern void YattsukeGetSeamlessAreaCenter(float *center, int area);
 extern void gameflowSetPos(void *obj, float x, float y, float z, float rx, float ry, float rz);
 extern void *GetSCRCharaAIWorkPtr(void *obj);
+extern void SCRGetCharNodePos(float *pos, void *obj, const int *node); /* the node is node[2] */
+extern void setPlayerHp(float hp);
 extern char gcGlobalVar[];
 extern char B_0019FD40[]; /* the main camera's context */
 
@@ -47,6 +51,8 @@ extern char B_0019FD40[]; /* the main camera's context */
 #define BOSS_PART_NUM 0x54
 #define PART_SIZE 0x58
 #define PART_WEAK 0x28
+#define PART_LIFE 0x1C
+#define BOSS_SAVE 0xE8 /* BossSave: a total and this frame's damage for each part, from 0x24 */
 #define WEAK_POINT (3ull << 54)
 
 static void object(const char *name, void *obj)
@@ -113,6 +119,26 @@ struct PortExport {
 extern const struct PortExport port_exports[]; /* tools/port_link.py */
 extern uint32_t port_import_value(const char *name);
 extern const char *port_import_name(uint32_t value);
+
+/* The death the last stab gives (attr = -1: every weak point used up and no life left), or one stab of the weak
+ * point `attr` short of it. */
+static void kill_boss(int attr)
+{
+    void *boss = GAMEUTIL_get_boss_obj();
+    void *ai = boss ? GetSCRCharaAIWorkPtr(boss) : NULL;
+    char *w = ai ? *(char **)ai : NULL;
+
+    if (!w)
+        return;
+    const char *parts = *(const char *const *)(w + BOSS_PARTS);
+    char *save = *(char **)(w + BOSS_SAVE);
+
+    for (int i = 0; parts && save && i < *(const int *)(w + BOSS_PART_NUM); i++)
+        if (*(const uint64_t *)(parts + i * PART_SIZE + PART_WEAK) & WEAK_POINT)
+            *(float *)(save + 0x24 + 8 * i) = *(const float *)(parts + i * PART_SIZE + PART_LIFE) -
+                                              ((*(const int *)(parts + i * PART_SIZE) & 0x3F0) == attr ? 1.0f : 0.0f);
+    *(float *)(w + BOSS_LIFE) = attr < 0 ? 0.0f : 1.0f;
+}
 
 static const char *character(void *obj) { return obj ? GetCharacterClass(obj) : NULL; }
 
@@ -204,7 +230,23 @@ int drive_read(Ps2PadState *pad, int *draw, char *shot, size_t shot_size)
             snprintf(shot, shot_size, "%s", arg);
         else if (!strcmp(word, "peek"))
             peek(arg);
-        else if (!strcmp(word, "warp")) {
+        else if (!strcmp(word, "kill"))
+            kill_boss(-1);
+        else if (!strcmp(word, "weaken"))
+            kill_boss(atoi(arg));
+        else if (!strcmp(word, "die"))
+            setPlayerHp(0.0f);
+        else if (!strcmp(word, "node")) {
+            void *player = GAMEUTIL_get_player_obj(), *boss = GAMEUTIL_get_boss_obj();
+            int node[3] = {0};
+            float at[4], dy = 0.0f;
+
+            if (player && boss && sscanf(arg, "%d,%f", &node[2], &dy) >= 1) {
+                SCRGetCharNodePos(at, boss, node);
+                printf("\n@P node %d: %.1f,%.1f,%.1f\n", node[2], at[0], at[1], at[2]);
+                gameflowSetPos(player, -at[0], at[1] + dy, -at[2], 0.0f, 0.0f, 0.0f);
+            }
+        } else if (!strcmp(word, "warp")) {
             void *player = GAMEUTIL_get_player_obj();
             float x, y, z;
 
