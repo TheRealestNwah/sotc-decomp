@@ -7,7 +7,7 @@
  * boss (their CharacterClass); a leading * reads the word there. Words that are a
  * data-file name's value are printed with it. warp is a testing aid that puts the player
  * there (as the state line reports positions), past what scripted input can't do yet.
- * [node <n>[,<dy>]] puts the player on node n of the colossus, [kill 1] uses up its life
+ * [node <n>[,<dy>[,<dx>,<dz>]]] puts the player by node n of the colossus, [kill 1] uses up its life
  * and weak points, [weaken <attr>] all but one stab of the weak point with that surface attribute and [die 1] the player's health: testing aids too.
  * In a fight the state also has boss_life (now, at the start), held (the surface attribute
  * under or held by the player) and weakN_mode (each weak point's attribute, decimal).
@@ -239,12 +239,12 @@ int drive_read(Ps2PadState *pad, int *draw, char *shot, size_t shot_size)
         else if (!strcmp(word, "node")) {
             void *player = GAMEUTIL_get_player_obj(), *boss = GAMEUTIL_get_boss_obj();
             int node[3] = {0};
-            float at[4], dy = 0.0f;
+            float at[4], dy = 0.0f, dx = 0.0f, dz = 0.0f;
 
-            if (player && boss && sscanf(arg, "%d,%f", &node[2], &dy) >= 1) {
+            if (player && boss && sscanf(arg, "%d,%f,%f,%f", &node[2], &dy, &dx, &dz) >= 1) {
                 SCRGetCharNodePos(at, boss, node);
                 printf("\n@P node %d: %.1f,%.1f,%.1f\n", node[2], at[0], at[1], at[2]);
-                gameflowSetPos(player, -at[0], at[1] + dy, -at[2], 0.0f, 0.0f, 0.0f);
+                gameflowSetPos(player, -(at[0] + dx), at[1] + dy, -(at[2] + dz), 0.0f, 0.0f, 0.0f);
             }
         } else if (!strcmp(word, "warp")) {
             void *player = GAMEUTIL_get_player_obj();
