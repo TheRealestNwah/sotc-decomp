@@ -40,7 +40,13 @@ void MotSpdCtrl_Update(MotSpd *m, void *obj)
         m->rot = r;
         if (m->dir == 0 || r >= 3.1415926f) {
             v = iosGetCosf((r + 1.0f) * 0.5f * m->start);
+#ifdef TARGET_PC
+            /* A motion with a zero duration makes r infinite and the cosine NaN; the PS2 has
+             * neither, so take the floor. */
+            if (!(v >= m->rate[0]))
+#else
             if (v < m->rate[0])
+#endif
                 v = m->rate[0];
             m->dir = 0;
         } else {
