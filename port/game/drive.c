@@ -33,6 +33,11 @@ extern void gameflowSetPos(void *obj, float x, float y, float z, float rx, float
 extern void *GetSCRCharaAIWorkPtr(void *obj);
 extern void SCRGetCharNodePos(float *pos, void *obj, const int *node); /* the node is node[2] */
 extern void setPlayerHp(float hp);
+extern int ClipCollisionDirectCallBack(void *hit, const float *from, const float *to, const void *group, void *objects,
+                                       void *nodes, void *boundaries, void *surfaces, void *user);
+extern long long GetGeometryPointerCharColAttr(void *geometry);
+extern void *GetGeometryPointerObject(void *geometry);
+extern void GetGeometryPointerPosition(float *out, void *geometry);
 extern char gcGlobalVar[];
 extern char B_0019FD40[]; /* the main camera's context */
 
@@ -43,6 +48,7 @@ extern char B_0019FD40[]; /* the main camera's context */
 #define BOSS_HORSE_POS 0x64
 #define OBJ_GROUPS 0x2A8 /* GcGlobalVar.objGroups */
 #define GROUP_HORSE 3
+#define HIT_GROUP_PLAYER 0x230 /* GcGlobalVar.collisionGroups[OBJ_PLAYER]: what his sword can hit */
 #define CHAR_HELD_ATTR 0x690 /* ObjCharacter.parentAttr: of the surface it stands on or holds */
 /* BossWork and its parts (include/gamecore/boss_work.h). */
 #define BOSS_PARTS 0x10
@@ -138,6 +144,65 @@ static void kill_boss(int attr)
             *(float *)(save + 0x24 + 8 * i) = *(const float *)(parts + i * PART_SIZE + PART_LIFE) -
                                               ((*(const int *)(parts + i * PART_SIZE) & 0x3F0) == attr ? 1.0f : 0.0f);
     *(float *)(w + BOSS_LIFE) = attr < 0 ? 0.0f : 1.0f;
+}
+
+/*
+ * A testing aid for weak points the node warp misses: rays like the sword's are cast at each of the colossus's nodes
+ * from around it, and the player is put on the k-th place where one meets a weak point's surface, from above first.
+ */
+static void warp_weak(int k)
+{
+    static const float from[][3] = {{0, 1, 0},  {1, 1, 0},  {-1, 1, 0}, {0, 1, 1},  {0, 1, -1},
+                                    {1, 0, 0},  {-1, 0, 0}, {0, 0, 1},  {0, 0, -1}, {0, -1, 0}};
+    void *player = GAMEUTIL_get_player_obj(), *boss = GAMEUTIL_get_boss_obj();
+    void *ai = boss ? GetSCRCharaAIWorkPtr(boss) : NULL;
+    const char *w = ai ? *(const char *const *)ai : NULL;
+    float found[64][3];
+    int n = 0;
+
+    if (!player || !w)
+        return;
+    const char *parts = *(const char *const *)(w + BOSS_PARTS);
+
+    for (int d = 0; parts && d < (int)(sizeof(from) / sizeof(from[0])) && n <= k; d++)
+        for (int node = 0; node < 90 && n <= k; node++) {
+            __declspec(align(16)) float to[4], start[4], at[4];
+            __declspec(align(16)) char hit[0x100];
+            int index[3] = {0, 0, node}, attr, i, weak = 0, seen = 0;
+
+            SCRGetCharNodePos(to, boss, index);
+            to[3] = 1.0f;
+            for (i = 0; i < 3; i++)
+                start[i] = to[i] + 8.0f * from[d][i];
+            start[3] = 1.0f;
+            if (!ClipCollisionDirectCallBack(hit, start, to, gcGlobalVar + HIT_GROUP_PLAYER, 0, 0, 0, 0, 0))
+                continue;
+            if (GetGeometryPointerObject(hit) != boss)
+                continue;
+            attr = (int)GetGeometryPointerCharColAttr(hit) & 0x3F0;
+            for (i = 0; i < *(const int *)(w + BOSS_PART_NUM); i++)
+                if ((*(const uint64_t *)(parts + i * PART_SIZE + PART_WEAK) & WEAK_POINT) &&
+                    (*(const int *)(parts + i * PART_SIZE) & 0x3F0) == attr)
+                    weak = 1;
+            if (!weak)
+                continue;
+            GetGeometryPointerPosition(at, hit);
+            for (i = 0; i < n; i++) {
+                float x = at[0] - found[i][0], y = at[1] - found[i][1], z = at[2] - found[i][2];
+                seen |= x * x + y * y + z * z < 1.0f;
+            }
+            if (seen)
+                continue;
+            for (i = 0; i < 3; i++)
+                found[n][i] = at[i];
+            if (n++ == k) {
+                printf("\n@P weak %d: node %d attr %d at %.1f,%.1f,%.1f\n", k, node, attr, at[0], at[1], at[2]);
+                gameflowSetPos(player, -(at[0] + 0.3f * from[d][0]), at[1] + 0.3f * from[d][1],
+                               -(at[2] + 0.3f * from[d][2]), 0.0f, 0.0f, 0.0f);
+            }
+        }
+    if (n <= k)
+        printf("\n@P weak %d: only %d found\n", k, n);
 }
 
 static const char *character(void *obj) { return obj ? GetCharacterClass(obj) : NULL; }
@@ -236,6 +301,8 @@ int drive_read(Ps2PadState *pad, int *draw, char *shot, size_t shot_size)
             kill_boss(atoi(arg));
         else if (!strcmp(word, "die"))
             setPlayerHp(0.0f);
+        else if (!strcmp(word, "weak"))
+            warp_weak(atoi(arg) < 63 ? atoi(arg) : 63);
         else if (!strcmp(word, "node")) {
             void *player = GAMEUTIL_get_player_obj(), *boss = GAMEUTIL_get_boss_obj();
             int node[3] = {0};

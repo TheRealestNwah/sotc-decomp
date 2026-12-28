@@ -60,6 +60,22 @@ def colossus_life(game) -> float | None:
     return life[0] if life else None
 
 
+def grab_ray(game, places: int, first: int = 0) -> int | None:
+    """Try the weak surfaces the drive finds by ray; returns the one he holds."""
+    grip = port_drive.buttons("r1")
+    for k in range(first, places):
+        game.frame(extra=f" weak {k}")
+        for _ in range(30):
+            game.frame(grip)
+        if game.state.get("hp") == 0:
+            retry(game)
+        held = int(game.state.get("held", 0))
+        if held and held in weak_attrs(game.state):
+            print(f"holding a weak point on ray place {k} (attribute {held})", flush=True)
+            return k
+    return None
+
+
 def grab(game, nodes: int, first: int = 0) -> int | None:
     """Try the nodes from `first` on until the player holds a weak point; returns the node."""
     grip = port_drive.buttons("r1")
@@ -87,22 +103,27 @@ def fight(game, args) -> None:
     idle(game, args.settle)
     report(game, "arrived")
     game.shot("arrived")
-    # hits from the colossus: stand at its feet
-    game.frame(extra=" node 0,0")
-    idle(game, 1800)
-    report(game, "stood by")
-    game.shot("hit")
-    game.frame(extra=" die 1")
-    idle(game, 2400)
-    report(game, "died")
-    game.shot("died")
-    retry(game)
-    report(game, "reloaded")
-    game.shot("reloaded")
-    node, killed = -1, False
-    for attempt in range(4):  # a stab can miss, or the colossus can shake him off
-        node = grab(game, args.nodes, node + 1)
-        if node is None:
+    if not args.direct:
+        # hits from the colossus: stand at its feet
+        game.frame(extra=" node 0,0")
+        idle(game, 1800)
+        report(game, "stood by")
+        game.shot("hit")
+        game.frame(extra=" die 1")
+        idle(game, 2400)
+        report(game, "died")
+        game.shot("died")
+        retry(game)
+        report(game, "reloaded")
+        game.shot("reloaded")
+    place, node, killed = -1, -1, False
+    for attempt in range(6):  # a stab can miss, or the colossus can shake him off
+        found = None
+        if place is not None:  # first the surfaces a ray finds, then the nodes
+            found = place = grab_ray(game, 24, place + 1)
+        if found is None:
+            found = node = grab(game, args.nodes, node + 1)
+        if found is None:
             break
         game.shot(f"held{attempt}")
         game.frame(port_drive.buttons("r1"), extra=f" weaken {int(game.state['held'])}")
@@ -133,6 +154,11 @@ def main(argv=None) -> None:
     parser.add_argument("--disc", default="iso/Shadow of the Colossus (USA).iso")
     parser.add_argument("--out", default="build/fight")
     parser.add_argument("--settle", type=int, default=3000, help="frames after the warp")
+    parser.add_argument(
+        "--direct",
+        action="store_true",
+        help="stab on arrival: skip the hit, death and retry (the ray search needs it)",
+    )
     parser.add_argument("--nodes", type=int, default=90)
     parser.add_argument("--after", type=int, default=12000, help="frames after the kill")
     args, extra = parser.parse_known_args(argv)
