@@ -310,7 +310,14 @@ static void func_000CD2B8(McReq *w)
             return;
         /* The Original fills the new file from the stack: this pointer, then whatever follows it. */
         fill = func_000CD2B8;
+#ifdef TARGET_PC
+        /* Here that runs off the end of the thread's stack: the rest is zeros. */
+        static void *image[0x37C00 / sizeof(void *)];
+        image[0] = fill;
+        if ((w->result = iosMcWriteFile(port, slot, mcFileName, image, 0, 0x37C00)) != 0)
+#else
         if ((w->result = iosMcWriteFile(port, slot, mcFileName, &fill, 0, 0x37C00)) != 0)
+#endif
             return;
     }
     mcProgress = 0.4f;
