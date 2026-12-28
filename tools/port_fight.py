@@ -39,11 +39,11 @@ def stab(game, swings: int = 4) -> None:
             game.frame(grip)
 
 
-def grab(game, nodes: int) -> int | None:
-    """Try the nodes in turn until the player holds a weak point; returns the node."""
+def grab(game, nodes: int, first: int = 0) -> int | None:
+    """Try the nodes from `first` on until the player holds a weak point; returns the node."""
     grip = port_drive.buttons("r1")
-    for node in range(nodes):
-        for dy in (2.0, 0.5):
+    for node in range(first, nodes):
+        for dy in (2.0, 0.5, 4.0, -1.0):
             game.frame(extra=f" node {node},{dy}")
             for _ in range(45):
                 game.frame(grip)
@@ -79,14 +79,20 @@ def fight(game, args) -> None:
         idle(game, 600)
     report(game, "reloaded")
     game.shot("reloaded")
-    if grab(game, args.nodes) is None:
-        print("no weak point held: killing with the testing aid", flush=True)
-        game.frame(extra=" kill 1")
-    else:
-        game.shot("held")
+    node = -1
+    for attempt in range(4):  # a stab can miss, or the colossus can shake him off
+        node = grab(game, args.nodes, node + 1)
+        if node is None:
+            break
+        game.shot(f"held{attempt}")
         game.frame(port_drive.buttons("r1"), extra=f" weaken {int(game.state['held'])}")
         stab(game)
         report(game, "stabbed")
+        if game.state.get("boss_life", (0.0,))[0] == 0.0:
+            break
+    if game.state.get("boss_life", (0.0,))[0] != 0.0:
+        print("no stab landed: killing with the testing aid", flush=True)
+        game.frame(extra=" kill 1")
     for i in range(args.after // 600):
         idle(game, 600)
         for button in ("down", "cross"):  # "Would you like to save?": no
@@ -106,7 +112,7 @@ def main(argv=None) -> None:
     parser.add_argument("--disc", default="iso/Shadow of the Colossus (USA).iso")
     parser.add_argument("--out", default="build/fight")
     parser.add_argument("--settle", type=int, default=3000, help="frames after the warp")
-    parser.add_argument("--nodes", type=int, default=60)
+    parser.add_argument("--nodes", type=int, default=90)
     parser.add_argument("--after", type=int, default=12000, help="frames after the kill")
     args, extra = parser.parse_known_args(argv)
 
