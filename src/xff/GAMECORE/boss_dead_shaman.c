@@ -213,6 +213,9 @@ void st_boss_dead(int arg)
     int *anim;
     int bgm, cam;
     register int next REGPIN("$18");
+#ifdef TARGET_PC
+    char *endMotion;
+#endif
 
     scrInit(thr);
     scriptIntrAllDeleteJump(thr);
@@ -224,6 +227,11 @@ void st_boss_dead(int arg)
         gameflowSetPauseEnable(0);
         if (gstatTimeAttackMode)
             gStatStopTimeAttack();
+#ifdef TARGET_PC
+        /* The object is deleted before the wait for the end motion below reads its work. The PS2 reads through the
+         * null into low memory; here the motion is noted while the object is there. */
+        endMotion = *(char **)(getSCRDataCtrlWork(obj) + 0x417C);
+#endif
         anim = GetAnimationClass(obj);
         p = resourceData(&boss->deathMotion);
         goto t1;
@@ -266,7 +274,11 @@ void st_boss_dead(int arg)
             addPlayerMaxHp(boss->hp);
             addPlayerMaxGrip(boss->grip);
         }
+#ifdef TARGET_PC
+        if (resourceData((unsigned int *)endMotion)) {
+#else
         if (resourceData((unsigned int *)(*(char **)(getSCRDataCtrlWork(obj) + 0x417C)))) {
+#endif
             if (!stagemanager_checkstageAlreadyLoadedByStageData(StageData_PLAYER_BATTLE_END_MOT)) {
                 PauseGame(1);
                 goto t5;

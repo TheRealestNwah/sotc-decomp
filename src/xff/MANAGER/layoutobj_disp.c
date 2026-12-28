@@ -288,6 +288,13 @@ static void func_00078A60(void *unused, LayoutClass *o, char *chr)
             src += 4;
         }
     } else {
+#ifdef TARGET_PC
+        /* The source can be gone (the death of a colossus). The PS2 reads through the null into low memory and
+         * carries on; here there is nothing to draw with. */
+        if (GetLayoutClass(source) == 0) {
+            return;
+        }
+#endif
         o->model->cur = GetLayoutClass(source)->model->cur;
     }
     m = o->model;
