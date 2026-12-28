@@ -117,11 +117,19 @@ static int func_000EC410(DldRef *list, void *ctx)
             w--;
             if (dldEntry(&first[i].ref) == (char *)first)
                 iosJumpRecoverPoint(RO_00141E70);
+#ifdef TARGET_PC
+            return func_000ED618(&first[i].ref, ctx); /* the sound's handle, which the PS2 leaves in $v0 */
+#else
             func_000ED618(&first[i].ref, ctx);
             return;
+#endif
         }
     }
+#ifdef TARGET_PC
+    return func_000ED618(&first->ref, ctx);
+#else
     func_000ED618(&first->ref, ctx);
+#endif
 }
 
 /* Runs the first entry of a SECondKind list whose condition holds (or is ELSE_ALWAYS) and that starts something.

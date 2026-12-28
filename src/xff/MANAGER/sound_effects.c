@@ -497,12 +497,20 @@ static inline void *resourceData(unsigned int *reference)
     return 0;
 }
 
-PS2_VOID(void *) seLoadBDFile(void *sheet, int unused, int dest)
+#ifdef TARGET_PC
+/* A sheet load callback: what it returns is stored and later handed to seUnloadBDFile. The PS2 leaves
+ * func_000DCEF0's result in $v0. */
+void *seLoadBDFile(void *sheet, int unused, int dest)
+#else
+void seLoadBDFile(void *sheet, int unused, int dest)
+#endif
 {
     char *adrs = sheetFileGetDataAdrs(sheet);
 
-    /* The sheet keeps this, left in $v0, and hands it to seUnloadBDFile. */
-    PS2_IMPLICIT(return) func_000DCEF0(adrs, resourceData((unsigned int *)(adrs + 0x18)), dest, sheet, 0, 0);
+#ifdef TARGET_PC
+    return
+#endif
+    func_000DCEF0(adrs, resourceData((unsigned int *)(adrs + 0x18)), dest, sheet, 0, 0);
 }
 
 void seUnloadBDFile(int a, int b, char *v)
