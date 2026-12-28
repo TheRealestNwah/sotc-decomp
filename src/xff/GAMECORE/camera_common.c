@@ -1112,6 +1112,9 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                 if (dist[best] < dist[i])
                     best = i;
         }
+#ifdef TARGET_PC
+        L.pos = cand[best]; /* 0x50 past L is cand in the PS2's frame only */
+#else
         {
             register char *lp REGPIN("$4") = (char *)&L;
             ASM_BARRIER("" : "+r"(lp));
@@ -1120,6 +1123,7 @@ void CAM_get_safety_cam_and_look_at_posi(void *out, s128 *cam, s128 *look, s128 
                 L.pos = t;
             }
         }
+#endif
     } else {
         L.pos = *look;
     }
