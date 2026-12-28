@@ -159,3 +159,10 @@ goes exits 0.
   matching the recorded pad data (`pad_manager_head`) to the Input Recording.
 - PCSX2's PINE has no frame counter or pause-per-frame command, so the recorder
   can't step emulation; slowing PCSX2 down is what keeps it in step.
+- **Open-loop inputs amplify float drift.** A replayed input file doesn't steer,
+  so a drift too small to matter (ADR 0018) can still change what the player
+  does. In the scripted new game, the port stands 0.44 units from the Original
+  on the shrine altar (input frame 40,200) and needs about 140 more frames of
+  jumping to get off it. Angling the stick slightly moves that by over 200
+  frames either way. Before treating a late divergence as a port bug, nudge the
+  inputs there and see whether the runs rejoin.
