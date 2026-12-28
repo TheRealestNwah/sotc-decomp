@@ -153,6 +153,7 @@ static int start_sound(void)
  * backend, or the GPU one for a window. */
 static struct gs_ref ref;
 static struct gs_translator *cpu_translator;
+static struct gs_sink draw_sink; /* what --drive's "draw 1" goes back to */
 #ifdef SOTC_PORT_SDL
 static SDL_GPUDevice *device;
 static struct gs_gpu *gpu;
@@ -178,6 +179,9 @@ static int start_graphics(int window, int draw)
 #else
     (void)window;
 #endif
+    draw_sink = translator.sink;
+    if (!draw_sink.draw) /* --draw off: the CPU backend, if --drive asks for a picture */
+        draw_sink = gs_ref_sink(&ref);
     sdk_gs_init(&translator);
     return 0;
 }
@@ -330,7 +334,7 @@ static int step(void *user, const Ps2PadState *host)
             gs_thread_sync();
 #endif
             r->draw = draw;
-            cpu_translator->sink = draw ? gs_ref_sink(&ref) : none;
+            cpu_translator->sink = draw ? draw_sink : none;
         }
     }
     sdk_pad_set(0, &r->pad);
