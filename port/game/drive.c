@@ -38,6 +38,9 @@ extern int ClipCollisionDirectCallBack(void *hit, const float *from, const float
 extern long long GetGeometryPointerCharColAttr(void *geometry);
 extern void *GetGeometryPointerObject(void *geometry);
 extern void GetGeometryPointerPosition(float *out, void *geometry);
+extern int SendCharaAttackMsg(void *from, void *to, void *geometry, void *kind, float weapon);
+extern int getSelectWeapon(void);
+extern long long *GetCollisionDBAttributeAdr(void *geometry);
 extern char gcGlobalVar[];
 extern char B_0019FD40[]; /* the main camera's context */
 
@@ -205,6 +208,64 @@ static void warp_weak(int k)
         printf("\n@P weak %d: only %d found\n", k, n);
 }
 
+/*
+ * A testing aid for the colossi whose weak points are behind armour or out of reach: the sword's last hit, without
+ * the climb. It weakens the colossus to one stab, finds a surface of it the sword can strike, gives a weak point
+ * that surface's attribute and sends the game's own attack message, so the damage and death take their real path.
+ * Where the armour is still on and no surface can be struck, it makes one so in the loaded collision data.
+ */
+static void strike(void)
+{
+    static const float from[][3] = {{0, 1, 0},  {1, 1, 0}, {-1, 1, 0}, {0, 1, 1},  {0, 1, -1},
+                                    {1, 0, 0},  {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+    void *player = GAMEUTIL_get_player_obj(), *boss = GAMEUTIL_get_boss_obj();
+    void *ai = boss ? GetSCRCharaAIWorkPtr(boss) : NULL;
+    const char *w = ai ? *(const char *const *)ai : NULL;
+
+    if (!player || !w)
+        return;
+    char *parts = *(char *const *)(w + BOSS_PARTS);
+    int count = parts ? *(const int *)(w + BOSS_PART_NUM) : 0;
+
+    int dirs = (int)(sizeof(from) / sizeof(from[0]));
+
+    for (int n = 0; n < 2 * dirs; n++) /* first only surfaces already open to the sword */
+        for (int node = 0, d = n % dirs; node < 90; node++) {
+            __declspec(align(16)) float to[4], start[4];
+            __declspec(align(16)) char hit[0x100];
+            int index[3] = {0, 0, node}, attr, i, part = -1, weak = -1;
+
+            SCRGetCharNodePos(to, boss, index);
+            to[3] = 1.0f;
+            for (i = 0; i < 3; i++)
+                start[i] = to[i] + 8.0f * from[d][i];
+            start[3] = 1.0f;
+            if (!ClipCollisionDirectCallBack(hit, start, to, gcGlobalVar + HIT_GROUP_PLAYER, 0, 0, 0, 0, 0) ||
+                GetGeometryPointerObject(hit) != boss)
+                continue;
+            attr = (int)GetGeometryPointerCharColAttr(hit);
+            if (!(attr & 8) && n < dirs) /* not a surface a blade bites */
+                continue;
+            for (i = count - 1; i >= 0; i--) {
+                if ((*(const int *)(parts + i * PART_SIZE) & 0x3F0) == (attr & 0x3F0))
+                    part = i; /* the game takes the first */
+                if (*(const uint64_t *)(parts + i * PART_SIZE + PART_WEAK) & WEAK_POINT)
+                    weak = i;
+            }
+            if (weak < 0 || (part >= 0 && !(*(const uint64_t *)(parts + part * PART_SIZE + PART_WEAK) & WEAK_POINT)))
+                continue;
+            if (part < 0)
+                *(int *)(parts + weak * PART_SIZE) = (*(int *)(parts + weak * PART_SIZE) & ~0x3F0) | (attr & 0x3F0);
+            *GetCollisionDBAttributeAdr(hit) |= 8;
+            kill_boss(attr & 0x3F0);
+            /* Kind 5 does the sword's full damage; kind 0 scales it by a charge there is none of here. */
+            SendCharaAttackMsg(player, boss, hit, (void *)5, (float)getSelectWeapon());
+            printf("\n@P strike: node %d attr %d\n", node, attr & 0x3F0);
+            return;
+        }
+    printf("\n@P strike: no surface\n");
+}
+
 static const char *character(void *obj) { return obj ? GetCharacterClass(obj) : NULL; }
 
 static uint32_t term(const char *name)
@@ -301,6 +362,8 @@ int drive_read(Ps2PadState *pad, int *draw, char *shot, size_t shot_size)
             kill_boss(atoi(arg));
         else if (!strcmp(word, "die"))
             setPlayerHp(0.0f);
+        else if (!strcmp(word, "strike"))
+            strike();
         else if (!strcmp(word, "weak"))
             warp_weak(atoi(arg) < 63 ? atoi(arg) : 63);
         else if (!strcmp(word, "node")) {
