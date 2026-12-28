@@ -31,6 +31,12 @@ void MotSpdCtrl_Update(MotSpd *m, void *obj)
     if (rot > 0.0f) {
         d = 3.1415926f / (rot >= 3.1415926f ? rate[1] : rate[2]);
         r = rot - d * gcGlobalVar.gameDelta;
+#ifdef TARGET_PC
+        /* A motion with zero durations: the PS2's pi / 0 is its largest float and the cosine of the result stays
+         * finite, so the speed recovers on the next frame. Here it is infinite, and NaN ever after. */
+        if (d > 1.0e37f)
+            r = -1.0f;
+#endif
         m->rot = r;
         if (m->dir == 0 || r >= 3.1415926f) {
             v = iosGetCosf((r + 1.0f) * 0.5f * m->start);
