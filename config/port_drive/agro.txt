@@ -1,0 +1,42 @@
+# Mounts Agro, rides and dismounts, near the first colossus's arena.
+# Run with: python tools/port_drive.py config/port_drive/agro.txt --out <empty folder> ... --colossus 1 --warp 1500
+# Triangle mounts only when Wander has walked into Agro's side or back (warping next to him
+# leaves Wander facing anywhere, and he jumps instead). riding=1 in the state line means mounted.
+# Frame exact: the warps below assume Agro has come to rest where the first run left him.
+until 3000
+warp -302.5 4.5 271.5
+wait 1100
+warp -319.4 -2.5 38
+wait 200
+goto horse 2 600
+wait 200
+goto horse 1.0 200
+warp -317.0 -4.6 32.3
+wait 60
+goto horse 0.3 150
+tap triangle 6
+wait 180
+state
+shot m0
+tap cross 6
+wait 120
+state
+shot m1
+tap cross 6
+wait 20
+stick 127 0 300
+state
+shot m2
+stick 0 60 120
+state
+stick 127 0 300
+state
+shot m3
+stick 127 255 90
+wait 120
+state
+tap triangle 6
+wait 180
+state
+shot m4
+quit
