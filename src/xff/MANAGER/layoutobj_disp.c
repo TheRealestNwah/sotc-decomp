@@ -206,6 +206,17 @@ static void func_00078538(void)
     gsRegEnd();
 }
 
+#ifdef TARGET_PC
+/* The object whose pose another is drawn with can be gone, or its model (the death of a colossus). The PS2 reads
+ * through the null into low memory and carries on; here there is nothing to draw with. */
+static int sourceGone(void *source)
+{
+    LayoutClass *layout = GetLayoutClass(source);
+
+    return layout == 0 || layout->model == 0;
+}
+#endif
+
 static void func_00078778(void *unused, LayoutClass *o, char *chr)
 {
     void *source = o->source;
@@ -249,6 +260,10 @@ static void func_00078778(void *unused, LayoutClass *o, char *chr)
         out:;
         }
     } else {
+#ifdef TARGET_PC
+        if (sourceGone(source))
+            return;
+#endif
         o->model->cur = GetLayoutClass(source)->model->cur;
     }
     m = o->model;
@@ -289,11 +304,8 @@ static void func_00078A60(void *unused, LayoutClass *o, char *chr)
         }
     } else {
 #ifdef TARGET_PC
-        /* The source can be gone (the death of a colossus). The PS2 reads through the null into low memory and
-         * carries on; here there is nothing to draw with. */
-        if (GetLayoutClass(source) == 0) {
+        if (sourceGone(source))
             return;
-        }
 #endif
         o->model->cur = GetLayoutClass(source)->model->cur;
     }
