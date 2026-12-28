@@ -1,0 +1,586 @@
+# tools/port_drive.py: the first colossus from its arena to the temple, about 27000 frames.
+#   python tools/port_drive.py config/port_drive/valus_fight.txt --colossus 1 --warp 1500
+# Warps to the head and stabs with charged attacks, then taps through the death scene and the save.
+# Frame exact: a line that takes a frame cannot be dropped without the stabs missing.
+# Start with an empty --out folder: an old memory card in it changes the timing.
+until 3000
+goto boss 20 2500
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -353.5 43.3 342.8
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -353.5 44.0 346.7
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit0
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -356.6 43.8 350.2
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit1
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -353.1 44.4 349.1
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit2
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.9 43.4 350.7
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.6 43.2 350.4
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -356.3 43.2 350.5
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.3 42.6 349.6
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit3
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.5 46.7 344.5
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.2 43.4 351.0
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit4
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.0 43.8 351.4
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -355.4 43.1 351.9
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit5
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -356.4 42.5 352.3
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.8 45.5 350.4
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit6
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -356.4 43.2 351.8
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit7
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.7 43.9 352.1
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -355.0 44.0 352.1
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.8 44.5 351.4
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.9 40.8 356.4
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit8
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.0 38.5 357.2
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -354.7 46.7 346.1
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.4 43.5 352.5
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit9
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.2 45.0 350.4
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit10
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.1 44.4 354.2
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit11
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.8 38.5 357.8
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -355.4 46.8 346.8
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.2 43.6 353.2
+hold r1 90
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.7 43.9 354.2
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit12
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -357.4 44.5 353.2
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+shot hit13
+state
+wait 300
+state
+wait 1
+state
+wait 1
+wait 1
+wait 1
+warp -358.9 44.1 353.7
+hold r1 90
+state
+hold r1 60
+state
+hold r1+square 120
+state
+hold r1 30
+state
+hold r1+square 4
+state
+hold r1 60
+state
+
+wait 300
+shot k01
+state
+wait 300
+shot k02
+state
+wait 300
+shot k03
+state
+wait 300
+shot k04
+state
+tap cross
+wait 300
+shot k05
+state
+wait 300
+shot k06
+state
+wait 300
+shot k07
+state
+wait 300
+shot k08
+state
+tap cross
+wait 300
+shot k09
+state
+wait 300
+shot k10
+state
+wait 300
+shot k11
+state
+wait 300
+shot k12
+state
+tap cross
+wait 300
+shot k13
+state
+wait 300
+shot k14
+state
+wait 300
+shot k15
+state
+wait 300
+shot k16
+state
+tap cross
+wait 300
+shot k17
+state
+wait 300
+shot k18
+state
+wait 300
+shot k19
+state
+wait 300
+shot k20
+state
+tap cross
+wait 300
+shot k21
+state
+wait 300
+shot k22
+state
+wait 300
+shot k23
+state
+wait 300
+shot k24
+state
+tap cross
+wait 300
+shot k25
+state
+wait 300
+shot k26
+state
+wait 300
+shot k27
+state
+wait 300
+shot k28
+state
+tap cross
+wait 300
+shot k29
+state
+wait 300
+shot k30
+state
+wait 300
+shot k31
+state
+wait 300
+shot k32
+state
+tap cross
+wait 300
+shot k33
+state
+wait 300
+shot k34
+state
+wait 300
+shot k35
+state
+wait 300
+shot k36
+state
+tap cross
+wait 300
+shot k37
+state
+wait 300
+shot k38
+state
+wait 300
+shot k39
+state
+wait 300
+shot k40
+state
+tap cross
