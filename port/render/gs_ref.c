@@ -590,9 +590,11 @@ void gs_ref_display(struct gs_ref *ref, const uint8_t *privregs)
     ref->frame_height = h;
     ref->frames++;
 
-    const struct gs_ref_target *rt = gs_ref_find_target(ref, fbp);
-    if (rt && rt->fbw != fbw)
-        rt = NULL;
+    /* A screen mode change leaves targets of both widths at one address. */
+    const struct gs_ref_target *rt = NULL;
+    for (int i = 0; i < GS_REF_TARGETS; i++)
+        if (ref->colour[i].used && ref->colour[i].base == fbp && ref->colour[i].fbw == fbw)
+            rt = &ref->colour[i];
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             uint32_t c;

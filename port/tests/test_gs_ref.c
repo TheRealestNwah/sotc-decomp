@@ -179,7 +179,7 @@ static void test_depth(void)
 
 static void set_display(uint32_t fbp, unsigned w, unsigned h)
 {
-    uint64_t pmode = 1, dispfb = (uint64_t)fbp | 1ull << 9, display = (uint64_t)(w - 1) << 32 | (uint64_t)(h - 1) << 44;
+    uint64_t pmode = 1, dispfb = (uint64_t)fbp | (uint64_t)((w + 63) / 64) << 9, display = (uint64_t)(w - 1) << 32 | (uint64_t)(h - 1) << 44;
     memcpy(t.privregs + GS_PRIV_PMODE, &pmode, 8);
     memcpy(t.privregs + GS_PRIV_DISPFB1, &dispfb, 8);
     memcpy(t.privregs + GS_PRIV_DISPLAY1, &display, 8);
@@ -207,6 +207,16 @@ static void test_display(void)
     CHECK_EQ(ref.frame_height, 8);
     memcpy(&c, ref.frame + (1 * 16 + 1) * 4, 4);
     CHECK_EQ(c, 0xFF112233u);
+
+    /* A wider screen mode at the same FBP shows its own target (#6413). */
+    start();
+    rect(SPRITE, 0, 0, 64, 64, 0, 10, 20, 30, 0x80);
+    gs_translator_write(&t, GS_FRAME_1, gs_frame(0, 2, GS_PSMCT32, 0));
+    rect(SPRITE, 0, 0, 64, 64, 0, 40, 50, 60, 0x80);
+    set_display(0, 128, 64);
+    gs_translator_vsync(&t, 0);
+    memcpy(&c, ref.frame, 4);
+    CHECK_EQ(c, 0xFF3C3228u);
 }
 
 static void test_render_targets(void)
