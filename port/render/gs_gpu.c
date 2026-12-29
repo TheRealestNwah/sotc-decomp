@@ -944,12 +944,11 @@ void gs_gpu_display(struct gs_gpu *gpu, const uint8_t *privregs)
             return;
     }
 
+    /* A screen mode change leaves targets of both widths at one address. */
     int ti = -1;
     for (int i = 0; i < MAX_TARGETS; i++)
-        if (gpu->colour[i].used && gpu->colour[i].base == fbp) {
-            ti = gpu->colour[i].fbw == fbw ? i : -1;
-            break;
-        }
+        if (gpu->colour[i].used && gpu->colour[i].base == fbp && gpu->colour[i].fbw == fbw)
+            ti = i;
     if (ti >= 0) {
         const struct target *rt = &gpu->colour[ti];
         struct op *op = new_op(gpu, OP_FRAME);
