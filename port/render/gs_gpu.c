@@ -709,8 +709,11 @@ static uint64_t texture_hash(const struct gs_gpu *gpu, const struct gs_pipe *p, 
         return h;
     uint32_t cbp = GS_FIELD(p->tex0, 37, 14);
     unsigned cpsm = GS_FIELD(p->tex0, 51, 4);
-    if (!GS_FIELD(p->tex0, 55, 1)) /* CSM1: 256 entries, and CSA's offsets into them */
-        return hash_rect(gpu->vram, cbp, 1, cpsm, 0, 0, 16, gs_psm_bpp(cpsm) == 16 ? 32 : 16, h);
+    if (!GS_FIELD(p->tex0, 55, 1)) { /* CSM1 */
+        /* Only the blocks its indices reach (16 entries are 8x2): neighbouring palettes change often. */
+        int four = psm == GS_PSMT4 || psm == GS_PSMT4HL || psm == GS_PSMT4HH;
+        return hash_rect(gpu->vram, cbp, 1, cpsm, 0, 0, four ? 8 : 16, four ? 2 : gs_psm_bpp(cpsm) == 16 ? 32 : 16, h);
+    }
     uint32_t cbw = GS_FIELD(p->texclut, 0, 6), cou = GS_FIELD(p->texclut, 6, 6), cov = GS_FIELD(p->texclut, 12, 10);
     return hash_rect(gpu->vram, cbp, cbw, cpsm, (int)cou * 16, (int)cov, 256, 1, h);
 }

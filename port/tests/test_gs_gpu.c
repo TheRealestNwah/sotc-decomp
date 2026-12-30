@@ -271,6 +271,27 @@ static void scene_clut_bilinear(void)
     CHECK_EQ(compare_targets("clut+bilinear", 2), 0);
 }
 
+static void scene_palette_change(void)
+{
+    uint32_t pal[16];
+    for (unsigned i = 0; i < 16; i++)
+        pal[i] = 0x80000000u | i * 16;
+
+    start();
+    /* T4 at 0x100 with a CSM1 CT32 palette at 0x200, drawn again after its last entries change. */
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            gs_vram_write(t.vram, 0x100, 2, GS_PSMT4, x, y, (uint32_t)x);
+    upload(0x200, 1, 8, 2, pal);
+    gs_translator_write(&t, GS_TEX0_1, gs_tex0(0x100, 2, GS_PSMT4, 4, 4, 1, GS_TFX_DECAL, 0x200, GS_PSMCT32));
+    textured_rect(0, 0, 0, 16, 16, 16, 16);
+    for (unsigned i = 8; i < 16; i++)
+        pal[i] ^= 0x00FFFF00u;
+    upload(0x200, 1, 8, 2, pal);
+    textured_rect(0, 16, 0, 32, 16, 16, 16);
+    CHECK_EQ(compare_targets("palette change", 0), 0);
+}
+
 static void scene_blend(void)
 {
     static const uint64_t modes[] = {
@@ -524,6 +545,7 @@ int main(void)
     scene_triangles();
     scene_textures();
     scene_clut_bilinear();
+    scene_palette_change();
     scene_blend();
     scene_wrap();
     scene_feedback();
