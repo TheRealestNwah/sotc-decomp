@@ -450,6 +450,23 @@ if(BUILD_TESTING)
   sotc_low_memory(test_kernel_port)
   add_test(NAME test_kernel_port COMMAND test_kernel_port)
 
+  # Port-only handling of bugs in the Original, in MANAGER files that call into
+  # everything: only the functions under test run, the rest stays unresolved.
+  set(manager "${PROJECT_SOURCE_DIR}/../src/xff/MANAGER")
+  add_executable(test_original_bugs tests/test_original_bugs.c ${manager}/globallight.c ${manager}/collision_db.c)
+  target_compile_definitions(test_original_bugs PRIVATE TARGET_PC)
+  target_include_directories(test_original_bugs PRIVATE tests "${PROJECT_SOURCE_DIR}/../include" sdk runtime)
+  target_link_libraries(test_original_bugs PRIVATE sotc_vu0 sotc_runtime)
+  target_compile_options(test_original_bugs PRIVATE -Wno-everything -fno-strict-aliasing -ffp-contract=off
+    -ffunction-sections)
+  if(WIN32)
+    target_link_options(test_original_bugs PRIVATE "LINKER:/OPT:REF" "LINKER:/FORCE:UNRESOLVED")
+  else()
+    target_link_options(test_original_bugs PRIVATE "LINKER:--gc-sections" "LINKER:--unresolved-symbols=ignore-all")
+  endif()
+  sotc_low_memory(test_original_bugs)
+  add_test(NAME test_original_bugs COMMAND test_original_bugs)
+
   # The macros Game code takes from include/port.h.
   add_executable(test_port_h tests/test_port_h.c)
   target_include_directories(test_port_h PRIVATE tests "${PROJECT_SOURCE_DIR}/../include")
