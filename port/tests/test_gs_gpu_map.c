@@ -84,6 +84,14 @@ static void test_blend(void)
     CHECK_EQ(plan.pass[0].state.dst, GS_GPU_ONE);
     CHECK(plan.blend_constant == 0.5f);
 
+    /* COLCLAMP off, Cs + Cd: the sum wraps, so it goes through the accumulation target. */
+    gs_blend_map(0ull | 2ull << 2 | 2ull << 4 | 1ull << 6 | 0x80ull << 32, &p.blend);
+    p.colclamp = 0;
+    gs_gpu_plan(&p, 64, 64, &plan);
+    CHECK_EQ(plan.pass[0].state.wrap, 1);
+    CHECK_EQ(plan.pass[0].state.src, GS_GPU_ONE);
+    p.colclamp = 1;
+
     /* (Cd - Cs) * Ad + Cs, constant above 0x80 saturating. */
     gs_blend_map(1ull | 0ull << 2 | 1ull << 4 | 0ull << 6 | 0xC0ull << 32, &p.blend);
     gs_gpu_plan(&p, 64, 64, &plan);

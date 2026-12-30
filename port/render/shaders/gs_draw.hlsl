@@ -238,3 +238,18 @@ float depth_load_ps(FullscreenOutput i) : SV_Depth
 {
     return depth_source.Load(int3(int2(i.pos.xy), 0));
 }
+
+// ---- wrap resolve: adds a COLCLAMP-off accumulation to its target ----
+
+Texture2D<float4> wrap_sum : register(t0, space2);    // RGB sums / 255; alpha -1 where nothing was drawn
+Texture2D<float4> wrap_before : register(t1, space2); // the target as it was
+SamplerState wrap_sum_sampler : register(s0, space2);
+SamplerState wrap_before_sampler : register(s1, space2);
+
+float4 wrap_resolve_ps(FullscreenOutput i) : SV_Target0
+{
+    int3 at = int3(int2(i.pos.xy), 0);
+    float4 sum = wrap_sum.Load(at), dst = wrap_before.Load(at);
+    int3 v = (int3(round(dst.rgb * 255.0)) + int3(round(sum.rgb * 255.0))) & 255;
+    return float4(float3(v) / 255.0, sum.a < 0.0 ? dst.a : sum.a);
+}

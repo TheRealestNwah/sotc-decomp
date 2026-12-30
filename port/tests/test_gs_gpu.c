@@ -314,6 +314,20 @@ static void scene_blend(void)
     CHECK(bad <= 8);
 }
 
+/* COLCLAMP off: adding 255 takes one away, in either order, as the shadow volumes count faces. */
+static void scene_wrap(void)
+{
+    start();
+    rect(gs_prim(GS_PRIM_SPRITE, 0, 0, 0, 0, 0, 0), 0, 0, 64, 64, 0, 0, 0, 0, 0x80);
+    gs_translator_write(&t, GS_ALPHA_1, 0 | 2 << 2 | 2 << 4 | 1 << 6 | 0x80ull << 32); /* Cs + Cd */
+    gs_translator_write(&t, GS_COLCLAMP, 0);
+    uint64_t prim = gs_prim(GS_PRIM_SPRITE, 0, 0, 0, 1, 0, 0);
+    rect(prim, 0, 0, 32, 64, 0, 255, 255, 255, 0x80);
+    rect(prim, 16, 0, 48, 64, 0, 1, 1, 1, 0x80);
+    rect(prim, 24, 0, 32, 64, 0, 1, 1, 1, 0x80);
+    CHECK_EQ(compare_targets("wrap", 0), 0);
+}
+
 /*
  * A feedback blend, as the game's temporal glow does: 200 small-weight blends
  * of one colour into a target. The GS floors each blend, which stops the
@@ -511,6 +525,7 @@ int main(void)
     scene_textures();
     scene_clut_bilinear();
     scene_blend();
+    scene_wrap();
     scene_feedback();
     scene_depth();
     scene_alpha_tests();
