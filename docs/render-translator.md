@@ -186,7 +186,7 @@ leans on them.
   in a real GPU blend; the reference backend computes in floats and floors.
 - **Partial frame masks** (not whole bytes) are applied per bit in the
   reference backend but have no fixed-function equivalent (`fbmsk_partial`).
-- **No colour clamp** (COLCLAMP off, wrapping) is counted, not exact on GPUs.
+- **No colour clamp** (COLCLAMP off, wrapping) is counted; most blend units clamp.
 - **CLUTs are read from GS memory at draw time** rather than from the GS's
   CLUT buffer, and CSA (the CLUT offset) is ignored. Games that reload the
   buffer between draws without rewriting memory would differ.
@@ -212,8 +212,10 @@ on `gsframe --gpu`'s `GPU:` line):
 - **Some blends round** where the reference floors: those whose source
   factor is zero or destination alpha, and those whose source term is under
   half a level (the floor bias would need a negative colour, which the target
-  clamps). Wrap-around without COLCLAMP clamps. A level of difference is
-  normal.
+  clamps). A level of difference is normal.
+- **COLCLAMP off** wraps only for `Cs + Cd` blends (shadow volumes, #6412):
+  they add into a float target that is folded back into the colour target
+  modulo 256. Other blends with wrapping still clamp.
 - **Bytes of FBMSK only partly masked are written** (`partial masks`).
 - **FBA with a source-alpha blend** stores the unforced alpha (`FBA blends`),
   and a CT16 target rounds colours before the blend, not after
