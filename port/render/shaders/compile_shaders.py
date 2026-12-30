@@ -33,6 +33,7 @@ SHADERS = [
     ("gs_gpu_draw_ps", "ps_main", "ps_6_0"),
     ("gs_gpu_fullscreen_vs", "fullscreen_vs", "vs_6_0"),
     ("gs_gpu_depth_load_ps", "depth_load_ps", "ps_6_0"),
+    ("gs_gpu_wrap_resolve_ps", "wrap_resolve_ps", "ps_6_0"),
 ]
 
 

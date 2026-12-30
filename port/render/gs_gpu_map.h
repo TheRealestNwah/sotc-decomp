@@ -56,7 +56,8 @@ struct gs_gpu_state {
     uint8_t depth;      /* 1: a depth target is bound and tested */
     uint8_t depth_cmp;  /* enum gs_compare, GS Z and GPU depth both grow away from the viewer */
     uint8_t depth_write;
-    uint8_t pad[3];
+    uint8_t wrap;       /* 1: add into a float target, resolved modulo 256 (COLCLAMP off) */
+    uint8_t pad[2];
 };
 
 /* Fragment shader flags (struct gs_gpu_frag.flags). */

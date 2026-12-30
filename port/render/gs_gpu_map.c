@@ -137,6 +137,17 @@ static void plan_bias(const struct gs_pipe *p, struct gs_gpu_plan *out)
             code |= GS_GPU_BIAS_REVERSE;
         ps->frag.blend_bias = code;
         ps->frag.blend_fix = p->blend.fix > 0x80 ? 0x80 : p->blend.fix;
+        /*
+         * COLCLAMP off wraps the sum modulo 256, so adding 255 takes one away
+         * (how the shadow volumes count their faces). A UNORM target clamps.
+         * shortcut: only Cs + Cd wraps; other blends clamp, until one needs it.
+         */
+        if (!p->colclamp && ps->state.op == GS_BO_ADD && ps->state.dst == GS_GPU_ONE
+            && (ps->state.src == GS_GPU_ONE || (ps->state.src == GS_GPU_CONSTANT && p->blend.fix == 0x80))) {
+            ps->state.wrap = 1;
+            ps->state.src = GS_GPU_ONE;
+            ps->frag.blend_bias = GS_GPU_BIAS_NONE;
+        }
     }
 }
 

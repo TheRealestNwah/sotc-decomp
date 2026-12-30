@@ -22,6 +22,7 @@
 #define STAGING_ALIGN 512 /* D3D12's texture placement alignment */
 
 static const SDL_GPUTextureFormat COLOUR_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+static const SDL_GPUTextureFormat WRAP_FORMAT = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
 
 struct target {
     int used;
@@ -30,6 +31,7 @@ struct target {
     int width, height;
     SDL_GPUTexture *tex;
     SDL_GPUTexture *snapshot; /* colour targets: a copy for DATE and for sampling the target being drawn */
+    SDL_GPUTexture *wrap;     /* colour targets: where COLCLAMP-off draws add up, until resolved */
 };
 
 struct texture_entry {
@@ -66,6 +68,7 @@ struct op {
     SDL_GPUTexture *texture; /* a texture decoded from GS memory, or NULL */
     int tex_target;          /* or a colour target sampled as a texture, or -1 */
     int snapshot;            /* copy the colour target to its snapshot first */
+    int wrap;                /* draws into the colour target's wrap texture */
     struct gs_gpu_frag frag;
     SDL_Rect scissor;
     float blend_constant;
@@ -84,8 +87,8 @@ struct gs_gpu {
     SDL_GPUDevice *device;
     const uint8_t *vram;
 
-    SDL_GPUShader *draw_vs, *draw_ps, *fullscreen_vs, *depth_ps;
-    SDL_GPUGraphicsPipeline *depth_load;
+    SDL_GPUShader *draw_vs, *draw_ps, *fullscreen_vs, *depth_ps, *wrap_ps;
+    SDL_GPUGraphicsPipeline *depth_load, *wrap_resolve;
     SDL_GPUSampler *sampler;
     SDL_GPUTexture *dummy;
     SDL_GPUTextureFormat depth_format;
@@ -313,7 +316,7 @@ static SDL_GPUGraphicsPipeline *pipeline(struct gs_gpu *gpu, const struct gs_gpu
 
     SDL_GPUColorTargetDescription ct;
     memset(&ct, 0, sizeof(ct));
-    ct.format = COLOUR_FORMAT;
+    ct.format = s->wrap ? WRAP_FORMAT : COLOUR_FORMAT;
     ct.blend_state.enable_color_write_mask = true;
     ct.blend_state.color_write_mask = (SDL_GPUColorComponentFlags)((s->write_mask & GS_GPU_WRITE_R ? SDL_GPU_COLORCOMPONENT_R : 0)
         | (s->write_mask & GS_GPU_WRITE_G ? SDL_GPU_COLORCOMPONENT_G : 0)
@@ -390,6 +393,27 @@ static SDL_GPUGraphicsPipeline *depth_load_pipeline(struct gs_gpu *gpu)
     return p;
 }
 
+static SDL_GPUGraphicsPipeline *wrap_resolve_pipeline(struct gs_gpu *gpu)
+{
+    SDL_GPUColorTargetDescription ct;
+    memset(&ct, 0, sizeof(ct));
+    ct.format = COLOUR_FORMAT;
+    SDL_GPUGraphicsPipelineCreateInfo info;
+    memset(&info, 0, sizeof(info));
+    info.vertex_shader = gpu->fullscreen_vs;
+    info.fragment_shader = gpu->wrap_ps;
+    info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    info.target_info.color_target_descriptions = &ct;
+    info.target_info.num_color_targets = 1;
+    SDL_GPUGraphicsPipeline *p = SDL_CreateGPUGraphicsPipeline(gpu->device, &info);
+    if (!p)
+        fail(gpu, "wrap resolve pipeline");
+    return p;
+}
+
 struct gs_gpu *gs_gpu_create(SDL_GPUDevice *device, const uint8_t *vram)
 {
     if (!(SDL_GetGPUShaderFormats(device) & gs_gpu_shader_formats())) {
@@ -418,8 +442,12 @@ struct gs_gpu *gs_gpu_create(SDL_GPUDevice *device, const uint8_t *vram)
         "fullscreen_vs", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
     gpu->depth_ps = make_shader(gpu, gs_gpu_depth_load_ps_dxil, sizeof(gs_gpu_depth_load_ps_dxil), "depth_load_ps",
         SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
-    if (gpu->draw_vs && gpu->draw_ps && gpu->fullscreen_vs && gpu->depth_ps)
+    gpu->wrap_ps = make_shader(gpu, gs_gpu_wrap_resolve_ps_dxil, sizeof(gs_gpu_wrap_resolve_ps_dxil),
+        "wrap_resolve_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 0);
+    if (gpu->draw_vs && gpu->draw_ps && gpu->fullscreen_vs && gpu->depth_ps && gpu->wrap_ps) {
         gpu->depth_load = depth_load_pipeline(gpu);
+        gpu->wrap_resolve = wrap_resolve_pipeline(gpu);
+    }
 
     SDL_GPUSamplerCreateInfo si;
     memset(&si, 0, sizeof(si));
@@ -438,7 +466,7 @@ struct gs_gpu *gs_gpu_create(SDL_GPUDevice *device, const uint8_t *vram)
         uint32_t zero = 0;
         queue_upload(gpu, gpu->dummy, 0, 0, 1, 1, 4, &zero);
     }
-    if (gpu->stats.errors || !gpu->depth_load || !gpu->dummy) {
+    if (gpu->stats.errors || !gpu->depth_load || !gpu->wrap_resolve || !gpu->dummy) {
         SDL_SetError("%s", gpu->error);
         gs_gpu_destroy(gpu);
         return NULL;
@@ -462,6 +490,7 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
     for (int i = 0; i < MAX_TARGETS; i++) {
         SDL_ReleaseGPUTexture(d, gpu->colour[i].tex);
         SDL_ReleaseGPUTexture(d, gpu->colour[i].snapshot);
+        SDL_ReleaseGPUTexture(d, gpu->colour[i].wrap);
         SDL_ReleaseGPUTexture(d, gpu->depth[i].tex);
     }
     for (int i = 0; i < gpu->spare_count; i++)
@@ -475,6 +504,8 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
         SDL_ReleaseGPUGraphicsPipeline(d, gpu->pipelines[i].pipeline);
     if (gpu->depth_load)
         SDL_ReleaseGPUGraphicsPipeline(d, gpu->depth_load);
+    if (gpu->wrap_resolve)
+        SDL_ReleaseGPUGraphicsPipeline(d, gpu->wrap_resolve);
     if (gpu->vertex_buffer)
         SDL_ReleaseGPUBuffer(d, gpu->vertex_buffer);
     if (gpu->upload_buffer)
@@ -483,7 +514,7 @@ void gs_gpu_destroy(struct gs_gpu *gpu)
     SDL_ReleaseGPUTexture(d, gpu->dummy);
     if (gpu->sampler)
         SDL_ReleaseGPUSampler(d, gpu->sampler);
-    SDL_GPUShader *shaders[] = { gpu->draw_vs, gpu->draw_ps, gpu->fullscreen_vs, gpu->depth_ps };
+    SDL_GPUShader *shaders[] = { gpu->draw_vs, gpu->draw_ps, gpu->fullscreen_vs, gpu->depth_ps, gpu->wrap_ps };
     for (size_t i = 0; i < sizeof(shaders) / sizeof(shaders[0]); i++)
         if (shaders[i])
             SDL_ReleaseGPUShader(d, shaders[i]);
@@ -849,6 +880,19 @@ void gs_gpu_draw(struct gs_gpu *gpu, const struct gs_batch *batch)
             return;
     }
 
+    for (int i = 0; i < plan.passes; i++) {
+        if (!plan.pass[i].state.wrap)
+            continue;
+        if (!rt->wrap)
+            rt->wrap = make_texture(gpu, WRAP_FORMAT,
+                SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, rt->width, rt->height);
+        /* the resolve reads the target through a copy */
+        if (!rt->snapshot)
+            rt->snapshot = make_texture(gpu, COLOUR_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, rt->width, rt->height);
+        if (!rt->wrap || !rt->snapshot)
+            return;
+    }
+
     if (grow((void **)&gpu->vertices, (int *)&gpu->vertex_cap, (int)(gpu->vertex_count + batch->count),
             sizeof(*gpu->vertices))
         != 0)
@@ -868,6 +912,7 @@ void gs_gpu_draw(struct gs_gpu *gpu, const struct gs_batch *batch)
         op->texture = tex;
         op->tex_target = tex_target;
         op->snapshot = snapshot && i == 0;
+        op->wrap = plan.pass[i].state.wrap;
         op->frag = plan.pass[i].frag;
         op->scissor.x = plan.scissor[0];
         op->scissor.y = plan.scissor[1];
@@ -978,12 +1023,15 @@ void gs_gpu_display(struct gs_gpu *gpu, const uint8_t *privregs)
 
 /* ---- submission ---- */
 
-static SDL_GPURenderPass *begin_pass(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, int colour, int depth)
+/* `wrap` draws into the target's wrap texture, cleared when `clear`. */
+static SDL_GPURenderPass *begin_pass(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, int colour, int depth, int wrap,
+    int clear)
 {
     SDL_GPUColorTargetInfo ct;
     memset(&ct, 0, sizeof(ct));
-    ct.texture = gpu->colour[colour].tex;
-    ct.load_op = SDL_GPU_LOADOP_LOAD;
+    ct.texture = wrap ? gpu->colour[colour].wrap : gpu->colour[colour].tex;
+    ct.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+    ct.clear_color.a = -1.0f; /* nothing drawn here */
     ct.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo ds;
     memset(&ds, 0, sizeof(ds));
@@ -1019,6 +1067,21 @@ static void copy_texture(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *src, int sx,
     SDL_EndGPUCopyPass(copy);
 }
 
+/* Adds what the wrap draws summed up into their target, modulo 256. */
+static void resolve_wrap(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, int colour)
+{
+    struct target *rt = &gpu->colour[colour];
+    copy_texture(cmd, rt->tex, 0, 0, rt->snapshot, rt->width, rt->height);
+    SDL_GPURenderPass *p = begin_pass(gpu, cmd, colour, -1, 0, 0);
+    if (!p)
+        return;
+    SDL_BindGPUGraphicsPipeline(p, gpu->wrap_resolve);
+    SDL_GPUTextureSamplerBinding b[2] = { { rt->wrap, gpu->sampler }, { rt->snapshot, gpu->sampler } };
+    SDL_BindGPUFragmentSamplers(p, 0, b, 2);
+    SDL_DrawGPUPrimitives(p, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(p);
+}
+
 /* Whether `b` only draws more of what `a` draws: the next vertices, in the same
  * state. */
 static int same_draw(const struct op *a, const struct op *b, uint32_t count)
@@ -1032,15 +1095,23 @@ static int same_draw(const struct op *a, const struct op *b, uint32_t count)
 static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer *vertex_buffer)
 {
     SDL_GPURenderPass *pass = NULL;
-    int cur_colour = -1, cur_depth = -1;
+    int cur_colour = -1, cur_depth = -1, cur_wrap = 0;
     SDL_GPUGraphicsPipeline *cur_pipeline = NULL;
     /* The last draw of this pass. Setting state again costs the driver as much
      * as changing it, so only what differs from this is set. */
     const struct op *set = NULL;
     SDL_GPUTexture *cur_tex = NULL, *cur_date = NULL;
+    int wrapping = -1; /* the colour target with unresolved wrap draws */
 
     for (int i = 0; i < gpu->op_count; i++) {
         struct op *op = &gpu->ops[i];
+        if (wrapping >= 0 && !(op->kind == OP_DRAW && op->wrap && op->colour == wrapping && !op->snapshot)) {
+            if (pass)
+                SDL_EndGPURenderPass(pass);
+            pass = NULL;
+            resolve_wrap(gpu, cmd, wrapping);
+            wrapping = -1;
+        }
         if (op->kind == OP_DEPTH_LOAD) {
             if (pass)
                 SDL_EndGPURenderPass(pass);
@@ -1092,12 +1163,15 @@ static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer 
             pass = NULL;
             copy_texture(cmd, rt->tex, 0, 0, rt->snapshot, rt->width, rt->height);
         }
-        if (!pass || cur_colour != op->colour || cur_depth != op->depth) {
+        if (!pass || cur_colour != op->colour || cur_depth != op->depth || cur_wrap != op->wrap) {
             if (pass)
                 SDL_EndGPURenderPass(pass);
-            pass = begin_pass(gpu, cmd, op->colour, op->depth);
+            pass = begin_pass(gpu, cmd, op->colour, op->depth, op->wrap, op->wrap && wrapping < 0);
             if (!pass)
                 continue;
+            if (op->wrap)
+                wrapping = op->colour;
+            cur_wrap = op->wrap;
             cur_colour = op->colour;
             cur_depth = op->depth;
             cur_pipeline = NULL;
@@ -1142,6 +1216,8 @@ static void replay(struct gs_gpu *gpu, SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer 
     }
     if (pass)
         SDL_EndGPURenderPass(pass);
+    if (wrapping >= 0)
+        resolve_wrap(gpu, cmd, wrapping);
 }
 
 /* A buffer's size for `need` bytes: the next power of two, so it is rarely
