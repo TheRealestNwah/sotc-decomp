@@ -523,6 +523,13 @@ void UpdateGlobalLightDistant(GlobalLightWork *w, void *update)
             break;
         }
     }
+#ifdef TARGET_PC
+    /* A light past the third has no entry. The PS2 writes low memory; the port would fault (#1419). */
+    if (l == 0) {
+        func_0007CDF8(w);
+        return;
+    }
+#endif
     l->dir.q = p->dir.q;
     l->power = 1.0f;
     l->color.f[0] = p->color[0] * p->power;
@@ -544,6 +551,10 @@ int IsEnvelopeDistantLightType(GlobalLightWork *w, GlobalLightDef *def)
             break;
         }
     }
+#ifdef TARGET_PC
+    if (light == 0)
+        return 0;
+#endif
     if (light->unk2C & GLOBAL_LIGHT_ENVELOPE)
         return 1;
     return 0;

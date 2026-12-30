@@ -5990,6 +5990,11 @@ static inline void setCollisionDynamics(CollisionDynamics *dynamics, const Colli
  * has as well. */
 void ConstructorCollisionDynamics(CollisionDynamics *dynamics)
 {
+#ifdef TARGET_PC
+    /* Zeros, as the Original's miscompiled record is (#1252). */
+    __builtin_memset(dynamics, 0, sizeof(*dynamics));
+    return;
+#endif
     setCollisionDynamics(
         dynamics, (CollisionDynamics){{.v = {0.0f, 0.0f, 0.0f, 1.0f}}, {.v = {0.0f, 1.0f, 0.0f, 0.0f}}, {0, 0}});
 }

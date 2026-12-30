@@ -494,8 +494,9 @@ gcc moving the float stores after the doubleword loads under type-based alias
 analysis, which suggests the source meant to publish both values; that is not
 confirmed. Preserve the Original's behaviour while matching; don't force a
 match with uninitialized reads or artificial type punning.
-[Issue #1252](https://github.com/TheRealestNwah/sotc-decomp/issues/1252) remains open for the intended defaults and their
-gameplay effect.
+
+The port writes zeros too (`TARGET_PC`): its compiler would otherwise keep
+the two `1.0f` (#1252).
 
 ## CopyMultiQuatPos making no destination stores (#1272)
 
@@ -537,9 +538,9 @@ type at `def + 0x24`. The selected pointer starts at zero. When no entry
 matches, `0x7DD4C` still loads `lw v0, 0x2C(t0)` with `t0` zero, before
 testing bit `0x20000`. A match reads the same field through the found entry.
 
-Static instruction evidence; the callers' type and envelope invariants have not
-been audited. Preserve the matching behaviour.
-[Issue #1419](https://github.com/TheRealestNwah/sotc-decomp/issues/1419) remains open for the no-match contract.
+A light past the third gets no entry. The port (`TARGET_PC`) answers 0 and
+`UpdateGlobalLightDistant`, which looks up the same way, writes nothing, since
+address 0 faults there (#1419).
 
 ## Sprite part lookup with an empty menu (#1457)
 
