@@ -699,23 +699,29 @@ static uint64_t hash_rect(const uint8_t *vram, uint32_t bp, uint32_t bw, unsigne
     return h;
 }
 
-/* A hash of everything in GS memory a texture is decoded from. */
+/* A hash of what a texture is decoded from: its texels in GS memory and the
+ * palette entries they index (not their blocks: neighbouring palettes change
+ * often). */
 static uint64_t texture_hash(const struct gs_gpu *gpu, const struct gs_pipe *p, unsigned psm, int width, int height)
 {
     uint64_t h = hash_rect(gpu->vram, GS_FIELD(p->tex0, 0, 14), GS_FIELD(p->tex0, 14, 6), psm, 0, 0, width, height,
         0xCBF29CE484222325ull);
 
-    if (gs_psm_bpp(psm) > 8 && psm != GS_PSMT8H && psm != GS_PSMT4HL && psm != GS_PSMT4HH)
-        return h;
-    uint32_t cbp = GS_FIELD(p->tex0, 37, 14);
-    unsigned cpsm = GS_FIELD(p->tex0, 51, 4);
-    if (!GS_FIELD(p->tex0, 55, 1)) { /* CSM1 */
-        /* Only the blocks its indices reach (16 entries are 8x2): neighbouring palettes change often. */
-        int four = psm == GS_PSMT4 || psm == GS_PSMT4HL || psm == GS_PSMT4HH;
-        return hash_rect(gpu->vram, cbp, 1, cpsm, 0, 0, four ? 8 : 16, four ? 2 : gs_psm_bpp(cpsm) == 16 ? 32 : 16, h);
-    }
-    uint32_t cbw = GS_FIELD(p->texclut, 0, 6), cou = GS_FIELD(p->texclut, 6, 6), cov = GS_FIELD(p->texclut, 12, 10);
-    return hash_rect(gpu->vram, cbp, cbw, cpsm, (int)cou * 16, (int)cov, 256, 1, h);
+    struct gs_tex_regs regs = { p->tex0, p->texa, p->texclut };
+    uint32_t clut[256];
+    unsigned n = gs_read_clut(gpu->vram, &regs, clut);
+    for (unsigned i = 0; i < n; i++)
+        h = (h ^ clut[i]) * 0x100000001B3ull; /* FNV-1a */
+    return h;
+}
+
+/* Whether two keys decode the same from the same bytes: everything but where
+ * the texels and palette are (TBP0, CBP) and what only affects drawing or
+ * loading (TCC, TFX, CLD). */
+static int same_pixels(const struct gs_tex_regs *a, const struct gs_tex_regs *b)
+{
+    const uint64_t ignore = 0x3FFFull | 7ull << 34 | 0x3FFFull << 37 | 7ull << 61;
+    return (a->tex0 & ~ignore) == (b->tex0 & ~ignore) && a->texa == b->texa && a->texclut == b->texclut;
 }
 
 /* A texture for the cache: a spare of this size, or a new one. */
@@ -797,7 +803,11 @@ static int texture_for(struct gs_gpu *gpu, const struct gs_pipe *p, struct gs_gp
     uint64_t hash = texture_hash(gpu, p, psm, width, height);
     for (int i = 0; i < MAX_TEXTURES; i++) {
         struct texture_entry *t = &gpu->textures[i];
-        if (t->used && t->hash == hash && memcmp(&t->key, &key, sizeof(key)) == 0) {
+        if (t->used && t->hash == hash && same_pixels(&t->key, &key)) {
+            /* The entry follows the texture to where it is now, for uploads to mark. */
+            t->key = key;
+            t->data = data;
+            t->clut = clut;
             t->stale = 0;
             gs_gpu_plan_texture(plan, t->width, t->height, 0, psm);
             *tex = t->tex;
