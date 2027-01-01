@@ -64,6 +64,10 @@ void gs_tex_size(uint64_t tex0, int *width, int *height);
  */
 int gs_decode_texture(const uint8_t *vram, const struct gs_tex_regs *regs, uint8_t *rgba);
 
+/* The palette entries an indexed texture decodes through, as RGBA. Returns how
+ * many (16 or 256), or 0 for a direct colour mode. */
+unsigned gs_read_clut(const uint8_t *vram, const struct gs_tex_regs *regs, uint32_t clut[256]);
+
 /* Converts one stored colour of a colour mode (CT32/24/16/16S) to RGBA8 using TEXA. */
 uint32_t gs_color_to_rgba(unsigned psm, uint32_t value, uint64_t texa);
 

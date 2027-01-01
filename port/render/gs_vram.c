@@ -423,6 +423,18 @@ static uint32_t clut_entry(const uint8_t *vram, const struct gs_tex_regs *regs, 
     return gs_color_to_rgba(cmode, gs_vram_read(vram, cbp, bw, cmode, x, y), regs->texa);
 }
 
+unsigned gs_read_clut(const uint8_t *vram, const struct gs_tex_regs *regs, uint32_t clut[256])
+{
+    unsigned psm = GS_FIELD(regs->tex0, 20, 6), n = 0;
+    if (psm == GS_PSMT8 || psm == GS_PSMT8H)
+        n = 256;
+    else if (psm == GS_PSMT4 || psm == GS_PSMT4HL || psm == GS_PSMT4HH)
+        n = 16;
+    for (unsigned i = 0; i < n; i++)
+        clut[i] = clut_entry(vram, regs, i, n == 256);
+    return n;
+}
+
 int gs_decode_texture(const uint8_t *vram, const struct gs_tex_regs *regs, uint8_t *rgba)
 {
     uint32_t tbp = GS_FIELD(regs->tex0, 0, 14);
@@ -437,22 +449,17 @@ int gs_decode_texture(const uint8_t *vram, const struct gs_tex_regs *regs, uint8
     case GS_PSMCT24:
     case GS_PSMCT16:
     case GS_PSMCT16S:
-        break;
     case GS_PSMT8:
     case GS_PSMT8H:
-        for (unsigned i = 0; i < 256; i++)
-            clut[i] = clut_entry(vram, regs, i, 1);
-        break;
     case GS_PSMT4:
     case GS_PSMT4HL:
     case GS_PSMT4HH:
-        for (unsigned i = 0; i < 16; i++)
-            clut[i] = clut_entry(vram, regs, i, 0);
         break;
     default:
         memset(rgba, 0, (size_t)w * (size_t)h * 4);
         return -1;
     }
+    gs_read_clut(vram, regs, clut);
 
     /* Every block of a mode lays its pixels out alike, so their places are
      * worked out once: decoding is on the GPU backend's every-frame path. */

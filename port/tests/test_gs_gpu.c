@@ -292,6 +292,31 @@ static void scene_palette_change(void)
     CHECK_EQ(compare_targets("palette change", 0), 0);
 }
 
+/* The game streams a texture to a new address: no second decode, and an upload
+ * over where it moved to still shows. */
+static void scene_moved_texture(void)
+{
+    uint32_t tex[64];
+    for (unsigned i = 0; i < 64; i++)
+        tex[i] = 0x80000000u | i * 0x040201u;
+
+    start();
+    uint64_t before = gs_gpu_get_stats(gpu)->textures;
+    for (unsigned i = 0; i < 2; i++) {
+        uint32_t tbp = 0x1000 + i * 0x100;
+        upload(tbp, 1, 8, 8, tex);
+        gs_translator_write(&t, GS_TEX0_1, gs_tex0(tbp, 1, GS_PSMCT32, 3, 3, 1, GS_TFX_DECAL, 0, 0));
+        textured_rect(0, (int)i * 16, 0, (int)i * 16 + 8, 8, 8, 8);
+    }
+    CHECK_EQ(compare_targets("moved texture", 0), 0);
+    CHECK_EQ(gs_gpu_get_stats(gpu)->textures - before, 1u);
+    for (unsigned i = 0; i < 64; i++)
+        tex[i] ^= 0x00FFFFFFu;
+    upload(0x1100, 1, 8, 8, tex);
+    textured_rect(0, 32, 0, 40, 8, 8, 8);
+    CHECK_EQ(compare_targets("moved texture changed", 0), 0);
+}
+
 static void scene_blend(void)
 {
     static const uint64_t modes[] = {
@@ -546,6 +571,7 @@ int main(void)
     scene_textures();
     scene_clut_bilinear();
     scene_palette_change();
+    scene_moved_texture();
     scene_blend();
     scene_wrap();
     scene_feedback();
